@@ -1,0 +1,244 @@
+import { ref } from 'vue';
+import type { RouteMeta, RouteRecordRaw, Router } from 'vue-router';
+import { authStore } from '../stores/authStore';
+import { getExtensionRoutes, getMenuOverrides } from '../extensions/registry';
+
+export interface PortalMenuLeaf {
+  path: string;
+  title: string;
+  icon?: string;
+  permission?: string;
+  moduleId?: string;
+}
+
+export interface PortalMenuGroup {
+  key: string;
+  title: string;
+  icon?: string;
+  children: PortalMenuLeaf[];
+}
+
+export const PORTAL_ROOT_ROUTE_NAME = 'portal-root';
+export const PORTAL_NOT_FOUND_NAME = 'not-found';
+
+export const portalMenuGroups = ref<PortalMenuGroup[]>([]);
+
+const dynamicRouteRemovers = new WeakMap<Router, Array<() => void>>();
+let knownPortalPaths = new Set<string>(['/home', '/403']);
+
+function normalizePath(path: string): string {
+  if (!path.startsWith('/')) {
+    return `/${path}`;
+  }
+  return path;
+}
+
+function toChildPath(path: string): string {
+  return path.replace(/^\/+/, '');
+}
+
+function resolveRequiredModule(meta: RouteMeta): string | undefined {
+  if (meta.moduleId) {
+    return meta.moduleId;
+  }
+  if (meta.domain === 'datamid') {
+    return 'datamid-spi';
+  }
+  return undefined;
+}
+
+export function canAccessRouteMeta(meta: RouteMeta): boolean {
+  if (meta.permission && !authStore.hasPermission(meta.permission)) {
+    return false;
+  }
+  const moduleId = resolveRequiredModule(meta);
+  if (moduleId && !authStore.isModuleEnabled(moduleId)) {
+    return false;
+  }
+  return true;
+}
+
+export function isKnownPortalPath(path: string): boolean {
+  const normalized = normalizePath(path.split('?')[0].split('#')[0]);
+  if (knownPortalPaths.has(normalized)) {
+    return true;
+  }
+  return normalized.startsWith('/datamid/');
+}
+
+function clearDynamicRoutes(router: Router): void {
+  const removers = dynamicRouteRemovers.get(router) ?? [];
+  for (const remove of removers) {
+    remove();
+  }
+  dynamicRouteRemovers.set(router, []);
+}
+
+export function resetPortalRoutes(router?: Router): void {
+  if (router) {
+    clearDynamicRoutes(router);
+  }
+  portalMenuGroups.value = [];
+  knownPortalPaths = new Set<string>(['/home', '/403']);
+}
+
+function routeTitle(route: RouteRecordRaw): string {
+  const meta = route.meta as RouteMeta | undefined;
+  return meta?.title ?? String(route.name ?? route.path);
+}
+
+function resolveOverriddenTitle(
+  overrides: Record<string, { title?: string; hidden?: boolean }>,
+  route: RouteRecordRaw,
+): { title: string; hidden: boolean } {
+  const keys = [
+    typeof route.name === 'string' ? route.name : '',
+    normalizePath(route.path),
+  ].filter((key) => key.length > 0);
+  for (const key of keys) {
+    const override = overrides[key];
+    if (override) {
+      return {
+        title: override.title ?? routeTitle(route),
+        hidden: override.hidden === true,
+      };
+    }
+  }
+  return { title: routeTitle(route), hidden: false };
+}
+
+async function loadDatamidAdminRoutes(): Promise<RouteRecordRaw[]> {
+  const adminModule = await import('@risk-platform/datamid-admin');
+  return adminModule.createDatamidAdminRoutes();
+}
+
+export async function installDynamicRoutes(router: Router): Promise<void> {
+  clearDynamicRoutes(router);
+  portalMenuGroups.value = [];
+  knownPortalPaths = new Set<string>(['/home', '/403']);
+
+  const datamidRoutes = await loadDatamidAdminRoutes();
+  const extensionRoutes = getExtensionRoutes();
+  const overrides = getMenuOverrides();
+  const removers: Array<() => void> = [];
+
+  const datamidMenu: PortalMenuLeaf[] = [];
+  const extensionMenu: PortalMenuLeaf[] = [];
+
+  for (const route of datamidRoutes) {
+    knownPortalPaths.add(normalizePath(route.path));
+    if (!canAccessRouteMeta((route.meta ?? {}) as RouteMeta)) {
+      continue;
+    }
+    const { title, hidden } = resolveOverriddenTitle(overrides, route);
+    const remove = router.addRoute(PORTAL_ROOT_ROUTE_NAME, {
+      ...route,
+      path: toChildPath(route.path),
+      meta: { ...(route.meta ?? {}), title },
+    });
+    removers.push(remove);
+    if (!hidden) {
+      datamidMenu.push({
+        path: normalizePath(route.path),
+        title,
+        permission: route.meta?.permission as string | undefined,
+        moduleId: (route.meta?.moduleId as string | undefined) ?? 'datamid-spi',
+      });
+    }
+  }
+
+  for (const route of extensionRoutes) {
+    knownPortalPaths.add(normalizePath(route.path));
+    if (!canAccessRouteMeta((route.meta ?? {}) as RouteMeta)) {
+      continue;
+    }
+    const { title, hidden } = resolveOverriddenTitle(overrides, route);
+    const remove = router.addRoute(PORTAL_ROOT_ROUTE_NAME, {
+      ...route,
+      path: toChildPath(route.path),
+      meta: { ...(route.meta ?? {}), title },
+    });
+    removers.push(remove);
+    if (!hidden) {
+      extensionMenu.push({
+        path: normalizePath(route.path),
+        title,
+        icon: '✦',
+        permission: route.meta?.permission as string | undefined,
+        moduleId: route.meta?.moduleId as string | undefined,
+      });
+    }
+  }
+
+  dynamicRouteRemovers.set(router, removers);
+
+  const groups: PortalMenuGroup[] = [];
+  if (datamidMenu.length > 0) {
+    groups.push({ key: 'datamid', title: '中台配置', icon: '⚙', children: datamidMenu });
+  }
+  if (extensionMenu.length > 0) {
+    groups.push({ key: 'extensions', title: '扩展应用', icon: '🧩', children: extensionMenu });
+  }
+  portalMenuGroups.value = groups;
+}
+
+export function attachPortalGuards(router: Router): void {
+  router.beforeEach(async (to) => {
+    if (to.meta.public === true) {
+      if (to.path === '/login' && authStore.hasToken()) {
+        return { path: '/home' };
+      }
+      return true;
+    }
+
+    if (!authStore.hasToken()) {
+      const redirect = to.fullPath && to.fullPath !== '/' ? to.fullPath : undefined;
+      return {
+        path: '/login',
+        query: redirect ? { redirect } : {},
+      };
+    }
+
+    if (!authStore.state.initialized) {
+      try {
+        await authStore.bootstrap();
+        await installDynamicRoutes(router);
+      } catch {
+        authStore.resetSession();
+        resetPortalRoutes(router);
+        return {
+          path: '/login',
+          query: { redirect: to.fullPath },
+        };
+      }
+
+      const resolved = router.resolve(to.fullPath);
+      if (resolved.matched.length === 0 || resolved.name === PORTAL_NOT_FOUND_NAME) {
+        if (isKnownPortalPath(to.path)) {
+          return { path: '/403', replace: true };
+        }
+        return true;
+      }
+      if (to.name === PORTAL_NOT_FOUND_NAME) {
+        return { path: to.fullPath, replace: true };
+      }
+    }
+
+    if (to.path === '/') {
+      return { path: '/home', replace: true };
+    }
+
+    const requiredPermission = to.meta.permission;
+    if (requiredPermission && !authStore.hasPermission(requiredPermission)) {
+      return { path: '/403', replace: true };
+    }
+    const requiredModule = resolveRequiredModule(to.meta);
+    if (requiredModule && !authStore.isModuleEnabled(requiredModule)) {
+      return { path: '/403', replace: true };
+    }
+    if (to.name === PORTAL_NOT_FOUND_NAME && isKnownPortalPath(to.path)) {
+      return { path: '/403', replace: true };
+    }
+    return true;
+  });
+}
