@@ -66,7 +66,13 @@ export function isKnownPortalPath(path: string): boolean {
   return (
     normalized.startsWith('/datamid/') ||
     normalized.startsWith('/masterdata/') ||
-    normalized === '/masterdata'
+    normalized === '/masterdata' ||
+    normalized.startsWith('/monitoring/') ||
+    normalized === '/monitoring' ||
+    normalized.startsWith('/fivelevel/') ||
+    normalized === '/fivelevel' ||
+    normalized.startsWith('/threelist/') ||
+    normalized === '/threelist'
   );
 }
 
@@ -183,6 +189,83 @@ export async function loadMasterDataRoutes(): Promise<RouteRecordRaw[]> {
   ];
 }
 
+export async function loadMonitoringRoutes(): Promise<RouteRecordRaw[]> {
+  const [overview, indicators, rectify] = await Promise.all([
+    import('../pages/monitoring/MonitoringOverviewPage.vue'),
+    import('../pages/monitoring/IndicatorConfigPage.vue'),
+    import('../pages/monitoring/RectifyAndLogPage.vue'),
+  ]);
+  return [
+    {
+      path: '/monitoring/overview',
+      name: 'monitoring-overview',
+      component: overview.default,
+      meta: {
+        title: '监管概览',
+        domain: 'monitoring',
+        moduleId: 'monitoring',
+        permission: 'monitoring:overview:view',
+      },
+    },
+    {
+      path: '/monitoring/indicators',
+      name: 'monitoring-indicators',
+      component: indicators.default,
+      meta: {
+        title: '指标配置',
+        domain: 'monitoring',
+        moduleId: 'monitoring',
+        permission: 'monitoring:config:view',
+      },
+    },
+    {
+      path: '/monitoring/rectifications',
+      name: 'monitoring-rectifications',
+      component: rectify.default,
+      meta: {
+        title: '整改与监控日志',
+        domain: 'monitoring',
+        moduleId: 'monitoring',
+        permission: 'monitoring:rectify:view',
+      },
+    },
+  ];
+}
+
+export async function loadFiveLevelRoutes(): Promise<RouteRecordRaw[]> {
+  const workbench = await import('../pages/fivelevel/FiveLevelWorkbenchPage.vue');
+  return [
+    {
+      path: '/fivelevel/workbench',
+      name: 'fivelevel-workbench',
+      component: workbench.default,
+      meta: {
+        title: '五级分类工作台',
+        domain: 'fivelevel',
+        moduleId: 'fivelevel',
+        permission: 'fivelevel:view',
+      },
+    },
+  ];
+}
+
+export async function loadThreeListRoutes(): Promise<RouteRecordRaw[]> {
+  const threeList = await import('../pages/threelist/ThreeListPage.vue');
+  return [
+    {
+      path: '/threelist/overview',
+      name: 'threelist-overview',
+      component: threeList.default,
+      meta: {
+        title: '三单管理',
+        domain: 'threelist',
+        moduleId: 'threelist',
+        permission: 'threelist:view',
+      },
+    },
+  ];
+}
+
 export async function installDynamicRoutes(router: Router): Promise<void> {
   clearDynamicRoutes(router);
   portalMenuGroups.value = [];
@@ -190,15 +273,27 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
 
   const datamidRoutes = await loadDatamidAdminRoutes();
   const masterDataRoutes = await loadMasterDataRoutes();
+  const monitoringRoutes = await loadMonitoringRoutes();
+  const fiveLevelRoutes = await loadFiveLevelRoutes();
+  const threeListRoutes = await loadThreeListRoutes();
   const extensionRoutes = getExtensionRoutes();
   const overrides = getMenuOverrides();
   const removers: Array<() => void> = [];
 
   const datamidMenu: PortalMenuLeaf[] = [];
   const masterDataMenu: PortalMenuLeaf[] = [];
+  const monitoringMenu: PortalMenuLeaf[] = [];
+  const fiveLevelMenu: PortalMenuLeaf[] = [];
+  const threeListMenu: PortalMenuLeaf[] = [];
   const extensionMenu: PortalMenuLeaf[] = [];
 
-  for (const route of [...datamidRoutes, ...masterDataRoutes]) {
+  for (const route of [
+    ...datamidRoutes,
+    ...masterDataRoutes,
+    ...monitoringRoutes,
+    ...fiveLevelRoutes,
+    ...threeListRoutes,
+  ]) {
     knownPortalPaths.add(normalizePath(route.path));
     if (!canAccessRouteMeta((route.meta ?? {}) as RouteMeta)) {
       continue;
@@ -217,8 +312,15 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
         permission: route.meta?.permission as string | undefined,
         moduleId: (route.meta?.moduleId as string | undefined) ?? 'datamid-spi',
       };
-      if (route.meta?.domain === 'masterdata') {
+      const domain = route.meta?.domain as string | undefined;
+      if (domain === 'masterdata') {
         masterDataMenu.push(leaf);
+      } else if (domain === 'monitoring') {
+        monitoringMenu.push(leaf);
+      } else if (domain === 'fivelevel') {
+        fiveLevelMenu.push(leaf);
+      } else if (domain === 'threelist') {
+        threeListMenu.push(leaf);
       } else {
         datamidMenu.push(leaf);
       }
@@ -256,6 +358,15 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
   }
   if (masterDataMenu.length > 0) {
     groups.push({ key: 'masterdata', title: '主数据管理', icon: '🗂', children: masterDataMenu });
+  }
+  if (monitoringMenu.length > 0) {
+    groups.push({ key: 'monitoring', title: '风险监控', icon: '📈', children: monitoringMenu });
+  }
+  if (fiveLevelMenu.length > 0) {
+    groups.push({ key: 'fivelevel', title: '五级分类', icon: '🏷', children: fiveLevelMenu });
+  }
+  if (threeListMenu.length > 0) {
+    groups.push({ key: 'threelist', title: '三单管理', icon: '📋', children: threeListMenu });
   }
   if (extensionMenu.length > 0) {
     groups.push({ key: 'extensions', title: '扩展应用', icon: '🧩', children: extensionMenu });

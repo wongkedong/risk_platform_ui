@@ -76,5 +76,12 @@ export function createPortalRouter(options: { history?: RouterHistory } = {}): R
 
 export const router = createPortalRouter();
 
-export { portalMenuGroups, resetPortalRoutes, loadMasterDataRoutes } from './guards';
+export {
+  portalMenuGroups,
+  resetPortalRoutes,
+  loadMasterDataRoutes,
+  loadMonitoringRoutes,
+  loadFiveLevelRoutes,
+  loadThreeListRoutes,
+} from './guards';
 export type { PortalMenuGroup, PortalMenuLeaf } from './guards';

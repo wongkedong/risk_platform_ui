@@ -13,11 +13,11 @@ risk-platform-ui/
 │  └─ datamid-admin/             # @risk-platform/datamid-admin：5 个中台运维页 + createDatamidAdminRoutes()
 ├─ apps/
 │  └─ risk-portal/               # @risk-platform/risk-portal：统一登录、多标签工作台、下载中心抽屉、扩展槽
-│     ├─ src/api/                # /api/v1/auth、/platform、/md、/integration 接口封装
+│     ├─ src/api/                # /api/v1/auth、/platform、/md、/integration、/monitoring、/fivelevel、/threelist 接口封装
 │     ├─ src/stores/             # authStore（Token/用户/权限码/capabilities）
 │     ├─ src/router/             # 动态路由挂载、权限与能力守卫、403/404 兜底、主数据 5 条路由
 │     ├─ src/layouts/            # PortalLayout（侧边栏、多标签、平台日、主题、修改密码）
-│     ├─ src/pages/              # LoginPage、HomePage、ForbiddenPage、masterdata/ 5 个核心主数据页
+│     ├─ src/pages/              # LoginPage、HomePage、ForbiddenPage、masterdata/ 5 个主数据页、monitoring/ 3 个监控页、fivelevel/ 1 个五级分类页、threelist/ 1 个三单页
 │     ├─ src/components/         # DownloadCenterDrawer（下载中心 + SSE 进度通知）
 │     ├─ src/extensions/         # registry.ts（registerExtension 协议）、smokeExt.ts（冒烟扩展）
 │     └─ tests/                  # Vitest 组件/守卫/扩展/主数据页面单测
@@ -155,7 +155,25 @@ $env:VITE_CUST_EXT='smoke'; pnpm --filter @risk-platform/risk-portal build
 | `/masterdata/labels` | `LabelSystemPage.vue` | `md:label:view` | 标签维护与批量加标弹窗 |
 | `/masterdata/benchmarks` | `BenchmarkCurvePage.vue` | `md:benchmark:view` | 基准方案配置 + 收益率曲线查询与 `<FinanceChart>` 折线预览 |
 
-### 5.4 Nginx 部署说明
+### 5.4 Phase 3B 核心监控工作台（5 个页面）
+
+`apps/risk-portal/src/api/` 新增 `monitoringApi.ts`、`fivelevelApi.ts`、`threelistApi.ts`（统一走 `httpClient`），`apps/risk-portal/src/pages/` 按切片落地 5 个核心页面，全部复用 `shared-ui` 的 `<FinanceTable>`、`<FinanceChart>`（按需）、`<QueryFilterBar>`、`<ImportExportBar>`、`useTablePreference` 与 `useDict`。路由由 `router/guards.ts` 在登录后按 `capabilities` 模块开关（`monitoring` / `fivelevel` / `threelist`）与权限码动态挂载，菜单分组为「风险监控」「五级分类」「三单管理」：
+
+| 路由 | 组件 | 能力开关（capability） | 权限码 | 说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| `/monitoring/overview` | `monitoring/MonitoringOverviewPage.vue` | `monitoring` | `monitoring:overview:view` | 预警/违规统计卡、趋势折线图（`<FinanceChart>`）、风险分析结果分页与穿透下钻明细 |
+| `/monitoring/indicators` | `monitoring/IndicatorConfigPage.vue` | `monitoring` | `monitoring:config:view` | 监督指标列表/维护、规则与参数维护、组合监控点绑定、特定资产维护 Tab |
+| `/monitoring/rectifications` | `monitoring/RectifyAndLogPage.vue` | `monitoring` | `monitoring:rectify:view` | 整改主单与明细跟踪 Tab、`li_isup_log` 监控日志查询 Tab |
+| `/fivelevel/workbench` | `fivelevel/FiveLevelWorkbenchPage.vue` | `fivelevel` | `fivelevel:view` | 多维筛选、单条/批量确认弹窗、历史批次快照、风险日志抽屉与导出 |
+| `/threelist/overview` | `threelist/ThreeListPage.vue` | `threelist` | `threelist:view` | 三单汇总/明细 Tab、批次切换、风险日志抽屉、`<ImportExportBar>` 异步导出 |
+
+能力裁剪与守卫行为：
+
+- 后端 `/api/v1/platform/capabilities` 仅返回已启用模块；当 `capabilities` 仅含 `monitoring`（关闭 `fivelevel` / `threelist`）时，侧边栏自动隐藏「五级分类」「三单管理」菜单，直接访问 `/fivelevel/workbench` 或 `/threelist/overview` 会被路由守卫拦截并跳转 `/403`。
+- 权限码缺失时对应菜单与路由同样不挂载；表格偏好通过 `useTablePreference` 持久化至 `sys_table_sort`。
+- 未开发 `visualconfig` SQL 调试界面及 Phase 3C 绩效归因 / Phase 3D 压力测试页面。
+
+### 5.5 Nginx 部署说明
 
 标准模板 `deploy/nginx/risk-platform.conf` 为可直接独立校验的全量配置：
 
