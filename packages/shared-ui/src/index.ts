@@ -7,6 +7,7 @@ export * from './api/httpClient';
 export * from './composables/useTaskProgress';
 export * from './composables/usePermission';
 export * from './composables/useDict';
+export * from './composables/useTablePreference';
 export * from './utils/finance';
 export * from './theme/useTheme';
 
@@ -15,6 +16,14 @@ export { default as FinanceTable } from './components/FinanceTable.vue';
 export { default as FinanceChart } from './components/FinanceChart.vue';
 export { default as StatusTag } from './components/StatusTag.vue';
 export { default as DictSelect } from './components/DictSelect.vue';
+export { default as QueryFilterBar } from './components/QueryFilterBar.vue';
+export { default as ImportExportBar } from './components/ImportExportBar.vue';
+export type {
+  ImportErrorRow,
+  ImportOutcome,
+  ExportOutcome,
+} from './components/ImportExportBar.vue';
+export type { TableSortRecord, UseTablePreferenceReturn } from './composables/useTablePreference';
 export type {
   FinanceTableColumn,
   FinanceTableSummary,

@@ -9,18 +9,18 @@
 ```text
 risk-platform-ui/
 ├─ packages/
-│  ├─ shared-ui/                 # @risk-platform/shared-ui：主题令牌、httpClient、SSE、权限、虚拟表格、图表
+│  ├─ shared-ui/                 # @risk-platform/shared-ui：主题令牌、httpClient、SSE、权限、虚拟表格、图表、表格偏好/筛选条/导入导出条
 │  └─ datamid-admin/             # @risk-platform/datamid-admin：5 个中台运维页 + createDatamidAdminRoutes()
 ├─ apps/
 │  └─ risk-portal/               # @risk-platform/risk-portal：统一登录、多标签工作台、下载中心抽屉、扩展槽
-│     ├─ src/api/                # /api/v1/auth、/platform 接口封装
+│     ├─ src/api/                # /api/v1/auth、/platform、/md、/integration 接口封装
 │     ├─ src/stores/             # authStore（Token/用户/权限码/capabilities）
-│     ├─ src/router/             # 动态路由挂载、权限与能力守卫、403/404 兜底
+│     ├─ src/router/             # 动态路由挂载、权限与能力守卫、403/404 兜底、主数据 5 条路由
 │     ├─ src/layouts/            # PortalLayout（侧边栏、多标签、平台日、主题、修改密码）
-│     ├─ src/pages/              # LoginPage、HomePage、ForbiddenPage
+│     ├─ src/pages/              # LoginPage、HomePage、ForbiddenPage、masterdata/ 5 个核心主数据页
 │     ├─ src/components/         # DownloadCenterDrawer（下载中心 + SSE 进度通知）
 │     ├─ src/extensions/         # registry.ts（registerExtension 协议）、smokeExt.ts（冒烟扩展）
-│     └─ tests/                  # Vitest 组件/守卫/扩展单测
+│     └─ tests/                  # Vitest 组件/守卫/扩展/主数据页面单测
 ├─ deploy/
 │  ├─ nginx/risk-platform.conf   # 全环境标准 Nginx 模板
 │  └─ docker/Dockerfile          # 多阶段构建：Node 构建 SPA + Nginx 托管
@@ -137,7 +137,25 @@ $env:VITE_CUST_EXT='smoke'; pnpm --filter @risk-platform/risk-portal build
 - **依赖边界**：`apps/*` 仅依赖 `@risk-platform/shared-ui` 与 `packages/*`；`packages/*` 严禁依赖 `apps/*`；`packages/datamid-admin` 只依赖 `@risk-platform/shared-ui`、`element-plus`、`vue`、`vue-router`。
 - **路由懒加载**：`risk-portal` 在守卫阶段动态加载 `@risk-platform/datamid-admin`，主入口首包 JS（gzip）保持在基线 `<= 300KB` 内。
 
-### 5.3 Nginx 部署说明
+### 5.3 Phase 3A 主数据通用件与核心页面
+
+`@risk-platform/shared-ui` 新增导出（见 `packages/shared-ui/src/index.ts`）：
+
+- `useTablePreference(tableId)`：对接 `GET/PUT /api/v1/platform/preferences/table-sort/{tableId}`（`sys_table_sort`），为 `<FinanceTable>` 提供 `preferenceLoader` / `preferenceSaver`，自动持久化并恢复列排序（`sorting`）与列显隐（`columnVisibility`），兼容读取历史数组格式。
+- `<QueryFilterBar>`：统一折叠筛选条，支持 `title`、`collapsible`、`defaultCollapsed`、`activeCount`，内置查询/重置与折叠按钮，触发 `search`、`reset`、`update:collapsed` 事件，默认插槽放筛选字段、`actions` 插槽放自定义操作。
+- `<ImportExportBar>`：统一模板下载 / Excel 上传弹窗 / 异步导出条。接受 `integrationEnabled`、`templateHandler`、`uploadHandler`、`exportHandler`；`integrationEnabled=false`（`capabilities` 不含 `integration`）时整体隐藏；导入校验失败以明细表展示 `{ rowNo, field, reason }` 与 `traceId`，异步导出成功提示前往右上角下载中心。
+
+`apps/risk-portal` 新增主数据 API 封装 `src/api/masterdataApi.ts`（`/api/v1/md/**` 与 `/api/v1/integration/**`）及 5 个核心主数据页（`src/pages/masterdata/`），由路由守卫按权限码与 `capabilities.masterdata` 动态挂载，菜单分组为「主数据管理」：
+
+| 路由 | 组件 | 权限码 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `/masterdata/portfolios` | `PortfolioListPage.vue` | `md:portfolio:view` | 组合筛选、`<FinanceTable>` 虚拟表格、新增/编辑抽屉、导入导出弹窗、删除守卫 `61001` 提示 |
+| `/masterdata/assets` | `AssetListPage.vue` | `md:asset:view` | 标的列表/编辑与赎回计划子抽屉 |
+| `/masterdata/classes` | `ClassRulePage.vue` | `md:class:view` | 左侧分类树 + 右侧维度规则/逻辑编辑 |
+| `/masterdata/labels` | `LabelSystemPage.vue` | `md:label:view` | 标签维护与批量加标弹窗 |
+| `/masterdata/benchmarks` | `BenchmarkCurvePage.vue` | `md:benchmark:view` | 基准方案配置 + 收益率曲线查询与 `<FinanceChart>` 折线预览 |
+
+### 5.4 Nginx 部署说明
 
 标准模板 `deploy/nginx/risk-platform.conf` 为可直接独立校验的全量配置：
 

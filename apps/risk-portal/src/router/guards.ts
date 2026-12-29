@@ -63,7 +63,11 @@ export function isKnownPortalPath(path: string): boolean {
   if (knownPortalPaths.has(normalized)) {
     return true;
   }
-  return normalized.startsWith('/datamid/');
+  return (
+    normalized.startsWith('/datamid/') ||
+    normalized.startsWith('/masterdata/') ||
+    normalized === '/masterdata'
+  );
 }
 
 function clearDynamicRoutes(router: Router): void {
@@ -112,20 +116,89 @@ async function loadDatamidAdminRoutes(): Promise<RouteRecordRaw[]> {
   return adminModule.createDatamidAdminRoutes();
 }
 
+export async function loadMasterDataRoutes(): Promise<RouteRecordRaw[]> {
+  const [portfolio, asset, classRule, label, benchmark] = await Promise.all([
+    import('../pages/masterdata/PortfolioListPage.vue'),
+    import('../pages/masterdata/AssetListPage.vue'),
+    import('../pages/masterdata/ClassRulePage.vue'),
+    import('../pages/masterdata/LabelSystemPage.vue'),
+    import('../pages/masterdata/BenchmarkCurvePage.vue'),
+  ]);
+  return [
+    {
+      path: '/masterdata/portfolios',
+      name: 'masterdata-portfolios',
+      component: portfolio.default,
+      meta: {
+        title: '组合主数据',
+        domain: 'masterdata',
+        moduleId: 'masterdata',
+        permission: 'md:portfolio:view',
+      },
+    },
+    {
+      path: '/masterdata/assets',
+      name: 'masterdata-assets',
+      component: asset.default,
+      meta: {
+        title: '标的主数据',
+        domain: 'masterdata',
+        moduleId: 'masterdata',
+        permission: 'md:asset:view',
+      },
+    },
+    {
+      path: '/masterdata/classes',
+      name: 'masterdata-classes',
+      component: classRule.default,
+      meta: {
+        title: '分类维度规则',
+        domain: 'masterdata',
+        moduleId: 'masterdata',
+        permission: 'md:class:view',
+      },
+    },
+    {
+      path: '/masterdata/labels',
+      name: 'masterdata-labels',
+      component: label.default,
+      meta: {
+        title: '标签体系',
+        domain: 'masterdata',
+        moduleId: 'masterdata',
+        permission: 'md:label:view',
+      },
+    },
+    {
+      path: '/masterdata/benchmarks',
+      name: 'masterdata-benchmarks',
+      component: benchmark.default,
+      meta: {
+        title: '基准与曲线',
+        domain: 'masterdata',
+        moduleId: 'masterdata',
+        permission: 'md:benchmark:view',
+      },
+    },
+  ];
+}
+
 export async function installDynamicRoutes(router: Router): Promise<void> {
   clearDynamicRoutes(router);
   portalMenuGroups.value = [];
   knownPortalPaths = new Set<string>(['/home', '/403']);
 
   const datamidRoutes = await loadDatamidAdminRoutes();
+  const masterDataRoutes = await loadMasterDataRoutes();
   const extensionRoutes = getExtensionRoutes();
   const overrides = getMenuOverrides();
   const removers: Array<() => void> = [];
 
   const datamidMenu: PortalMenuLeaf[] = [];
+  const masterDataMenu: PortalMenuLeaf[] = [];
   const extensionMenu: PortalMenuLeaf[] = [];
 
-  for (const route of datamidRoutes) {
+  for (const route of [...datamidRoutes, ...masterDataRoutes]) {
     knownPortalPaths.add(normalizePath(route.path));
     if (!canAccessRouteMeta((route.meta ?? {}) as RouteMeta)) {
       continue;
@@ -138,12 +211,17 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
     });
     removers.push(remove);
     if (!hidden) {
-      datamidMenu.push({
+      const leaf: PortalMenuLeaf = {
         path: normalizePath(route.path),
         title,
         permission: route.meta?.permission as string | undefined,
         moduleId: (route.meta?.moduleId as string | undefined) ?? 'datamid-spi',
-      });
+      };
+      if (route.meta?.domain === 'masterdata') {
+        masterDataMenu.push(leaf);
+      } else {
+        datamidMenu.push(leaf);
+      }
     }
   }
 
@@ -175,6 +253,9 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
   const groups: PortalMenuGroup[] = [];
   if (datamidMenu.length > 0) {
     groups.push({ key: 'datamid', title: '中台配置', icon: '⚙', children: datamidMenu });
+  }
+  if (masterDataMenu.length > 0) {
+    groups.push({ key: 'masterdata', title: '主数据管理', icon: '🗂', children: masterDataMenu });
   }
   if (extensionMenu.length > 0) {
     groups.push({ key: 'extensions', title: '扩展应用', icon: '🧩', children: extensionMenu });

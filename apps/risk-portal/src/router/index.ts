@@ -14,8 +14,6 @@ import {
   attachPortalGuards,
   PORTAL_NOT_FOUND_NAME,
   PORTAL_ROOT_ROUTE_NAME,
-  portalMenuGroups,
-  resetPortalRoutes,
 } from './guards';
 
 const NotFoundPage = defineComponent({
@@ -78,5 +76,5 @@ export function createPortalRouter(options: { history?: RouterHistory } = {}): R
 
 export const router = createPortalRouter();
 
-export { portalMenuGroups, resetPortalRoutes };
+export { portalMenuGroups, resetPortalRoutes, loadMasterDataRoutes } from './guards';
 export type { PortalMenuGroup, PortalMenuLeaf } from './guards';
