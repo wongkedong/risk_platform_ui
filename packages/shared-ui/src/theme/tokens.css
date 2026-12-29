@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --fin-bg: #f3f5f9;
+  --fin-surface: #fff;
+  --fin-surface-muted: #f8fafc;
+  --fin-border: #dfe4ec;
+  --fin-border-strong: #c8d0dc;
+  --fin-text: #1a2233;
+  --fin-text-secondary: #5b677a;
+  --fin-text-disabled: #98a2b3;
+  --fin-primary: #1f5eff;
+  --fin-primary-soft: #eaf1ff;
+  --fin-up: #d93025;
+  --fin-down: #12805c;
+  --fin-warning: #d97706;
+  --fin-danger: #d93025;
+  --fin-success: #12805c;
+  --fin-radius: 6px;
+  --fin-radius-sm: 4px;
+  --fin-shadow-sm: 0 1px 2px rgb(16 24 40 / 6%);
+  --fin-shadow-md: 0 2px 8px rgb(16 24 40 / 8%);
+  --fin-font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --fin-font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+  --fin-font-size: 13px;
+  --fin-line-height: 20px;
+  --fin-cell-height: 36px;
+  --fin-header-height: 38px;
+  --fin-table-sticky-bg: #fff;
+  --fin-table-header-bg: #f1f4f9;
+  --fin-table-row-hover: #f5f8ff;
+  --fin-table-row-stripe: #fbfcfe;
+
+  /* Element Plus theme bridge (compact financial workbench) */
+  --el-color-primary: #1f5eff;
+  --el-color-success: #12805c;
+  --el-color-warning: #d97706;
+  --el-color-danger: #d93025;
+  --el-border-radius-base: 4px;
+  --el-font-size-base: 13px;
+  --el-component-size-small: 28px;
+  --el-bg-color: var(--fin-surface);
+  --el-bg-color-overlay: var(--fin-surface);
+  --el-text-color-primary: var(--fin-text);
+  --el-text-color-regular: var(--fin-text);
+  --el-text-color-secondary: var(--fin-text-secondary);
+  --el-border-color: var(--fin-border);
+  --el-border-color-light: var(--fin-border);
+  --el-fill-color-blank: var(--fin-surface);
+}
+
+html.dark,
+[data-theme='dark'] {
+  --fin-bg: #0f141d;
+  --fin-surface: #161c28;
+  --fin-surface-muted: #1c2433;
+  --fin-border: #2a3445;
+  --fin-border-strong: #3a465b;
+  --fin-text: #e6ebf5;
+  --fin-text-secondary: #98a6bd;
+  --fin-text-disabled: #647089;
+  --fin-primary: #5b8dff;
+  --fin-primary-soft: #1d2b4a;
+  --fin-up: #ff6b5e;
+  --fin-down: #35c79a;
+  --fin-warning: #f5a524;
+  --fin-danger: #ff6b5e;
+  --fin-success: #35c79a;
+  --fin-shadow-sm: 0 1px 2px rgb(0 0 0 / 35%);
+  --fin-shadow-md: 0 2px 10px rgb(0 0 0 / 45%);
+  --fin-table-sticky-bg: #161c28;
+  --fin-table-header-bg: #1c2433;
+  --fin-table-row-hover: #1e2a40;
+  --fin-table-row-stripe: #181f2c;
+  --el-bg-color: var(--fin-surface);
+  --el-bg-color-overlay: var(--fin-surface);
+  --el-bg-color-page: var(--fin-bg);
+  --el-text-color-primary: var(--fin-text);
+  --el-text-color-regular: var(--fin-text);
+  --el-text-color-secondary: var(--fin-text-secondary);
+  --el-border-color: var(--fin-border);
+  --el-border-color-light: var(--fin-border);
+  --el-border-color-lighter: var(--fin-border);
+  --el-fill-color-blank: var(--fin-surface);
+  --el-fill-color-light: var(--fin-surface-muted);
+}
+
+html {
+  font-family: var(--fin-font-family);
+  font-size: var(--fin-font-size);
+  line-height: var(--fin-line-height);
+  color: var(--fin-text);
+  background-color: var(--fin-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+.fin-tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+.fin-card {
+  background: var(--fin-surface);
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius);
+  box-shadow: var(--fin-shadow-sm);
+}
+
+.fin-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--fin-surface);
+  border-bottom: 1px solid var(--fin-border);
+}
