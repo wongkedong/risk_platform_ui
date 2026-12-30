@@ -603,8 +603,9 @@ onMounted(() => {
 }
 
 .md-rule-add__input {
-  width: 130px;
-  height: 28px;
+  width: 140px;
+  min-width: 120px;
+  max-width: 100%;
 }
 
 .md-logic-grid {

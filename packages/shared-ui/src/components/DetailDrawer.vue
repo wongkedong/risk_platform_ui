@@ -239,7 +239,7 @@ function formatValue(value: string | number | null | undefined): string {
   background: var(--fin-surface);
   color: var(--fin-text);
   border-left: 1px solid var(--fin-border);
-  box-shadow: var(--fin-shadow-md);
+  box-shadow: var(--fin-shadow-sm);
 }
 
 .fin-detail-drawer__header {
@@ -374,7 +374,7 @@ function formatValue(value: string | number | null | undefined): string {
 .fin-detail-drawer__section {
   padding: 10px 12px;
   border: 1px solid var(--fin-border);
-  border-radius: var(--fin-radius);
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-surface);
 }
 

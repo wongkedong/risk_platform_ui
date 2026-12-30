@@ -376,7 +376,13 @@ onMounted(() => {
 
 .model-list__filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.model-list__filters .el-input {
+  flex: 1 1 120px;
+  min-width: 120px;
 }
 
 .model-list__kind {

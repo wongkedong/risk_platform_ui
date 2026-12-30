@@ -181,8 +181,8 @@ html {
 .fin-card {
   background: var(--fin-surface);
   border: 1px solid var(--fin-border);
-  border-radius: var(--fin-radius);
-  box-shadow: var(--fin-shadow-sm);
+  border-radius: var(--fin-radius-sm);
+  box-shadow: none;
 }
 
 .fin-toolbar {
@@ -310,11 +310,16 @@ html {
 }
 
 .el-input__wrapper,
-.el-textarea__inner,
 .el-select__wrapper {
-  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
   border-radius: var(--fin-radius-sm);
-  background: var(--fin-surface);
+  background-color: var(--fin-surface);
   box-shadow: 0 0 0 1px var(--fin-border-strong) inset;
 }
 
@@ -324,7 +329,101 @@ html {
 }
 
 .el-input__wrapper.is-focus,
-.el-select__wrapper.is-focused {
+.el-select__wrapper.is-focused,
+.el-select__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--fin-primary) inset;
+}
+
+.el-input__inner {
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--fin-text);
+  font-size: 13px;
+  line-height: 30px;
+}
+
+.el-select__selected-item,
+.el-select__placeholder {
+  color: var(--fin-text);
+  font-size: 13px;
+  line-height: 30px;
+}
+
+.el-select__placeholder,
+.el-select__placeholder.is-transparent {
+  color: var(--fin-text-disabled);
+}
+
+.el-input__inner::placeholder,
+.el-textarea__inner::placeholder {
+  color: var(--fin-text-disabled);
+}
+
+.el-date-editor.el-input__wrapper,
+.el-date-picker.el-input__wrapper {
+  width: 180px;
+  min-width: 180px;
+  height: 32px;
+  min-height: 32px;
+}
+
+.el-date-picker .el-input__wrapper {
+  height: 32px;
+  min-height: 32px;
+}
+
+.el-date-editor--daterange,
+.el-date-editor--datetimerange {
+  width: 240px;
+  min-width: 240px;
+}
+
+.el-date-picker .el-input__inner {
+  height: 30px;
+  line-height: 30px;
+}
+
+.el-input-number {
+  height: 32px;
+  line-height: 32px;
+}
+
+.el-input-number .el-input__wrapper {
+  height: 32px;
+  min-height: 32px;
+}
+
+.el-input--small .el-input__wrapper,
+.el-input--small .el-select__wrapper,
+.el-select--small .el-select__wrapper,
+.el-date-editor--small .el-input__wrapper {
+  height: 32px;
+  min-height: 32px;
+}
+
+.el-textarea__inner,
+.el-textarea .el-textarea__inner {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--fin-radius-sm);
+  background-color: var(--fin-surface);
+  box-shadow: 0 0 0 1px var(--fin-border-strong) inset;
+  color: var(--fin-text);
+  font-size: 13px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.el-textarea__inner:focus,
+.el-textarea__inner.is-focus {
   box-shadow: 0 0 0 1px var(--fin-primary) inset;
 }
 
@@ -335,21 +434,16 @@ html {
   font-size: 13px;
 }
 
-.el-input__inner::placeholder,
-.el-textarea__inner::placeholder {
-  color: var(--fin-text-disabled);
-}
-
 .el-button {
-  height: 30px;
+  height: 32px;
   padding: 0 12px;
   border-radius: var(--fin-radius-sm);
   font-size: 13px;
 }
 
 .el-button--small {
-  height: 24px;
-  padding: 0 8px;
+  height: 32px;
+  padding: 0 10px;
   font-size: 12px;
 }
 
@@ -360,7 +454,8 @@ html {
 .el-form-item__label {
   color: var(--fin-text-secondary);
   font-size: 12px;
-  line-height: 30px;
+  line-height: 32px;
+  white-space: nowrap;
 }
 
 .el-tag {
@@ -493,4 +588,216 @@ html.dark .el-select__selected-item,
 [data-theme='dark'] .el-textarea__inner,
 [data-theme='dark'] .el-select__selected-item {
   color: var(--fin-text);
+}
+
+/* ------------------------------------------------- Phase 4C unified form controls (light / dark) */
+html.dark .el-input__wrapper,
+html.dark .el-select__wrapper,
+html.dark .el-textarea__inner,
+[data-theme='dark'] .el-input__wrapper,
+[data-theme='dark'] .el-select__wrapper,
+[data-theme='dark'] .el-textarea__inner {
+  border-color: var(--fin-border-strong);
+  background-color: var(--fin-surface);
+  color: var(--fin-text);
+  box-shadow: 0 0 0 1px var(--fin-border-strong) inset;
+}
+
+html.dark .el-input__wrapper.is-focus,
+html.dark .el-select__wrapper.is-focused,
+html.dark .el-select__wrapper.is-focus,
+html.dark .el-textarea__inner:focus,
+[data-theme='dark'] .el-input__wrapper.is-focus,
+[data-theme='dark'] .el-select__wrapper.is-focused,
+[data-theme='dark'] .el-select__wrapper.is-focus,
+[data-theme='dark'] .el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--fin-primary) inset;
+}
+
+html.dark .el-input__inner::placeholder,
+html.dark .el-textarea__inner::placeholder,
+html.dark .el-select__placeholder,
+[data-theme='dark'] .el-input__inner::placeholder,
+[data-theme='dark'] .el-textarea__inner::placeholder,
+[data-theme='dark'] .el-select__placeholder {
+  color: var(--fin-text-disabled);
+}
+
+html.dark .el-date-editor .el-input__wrapper,
+html.dark .el-range-input,
+[data-theme='dark'] .el-date-editor .el-input__wrapper,
+[data-theme='dark'] .el-range-input {
+  background-color: var(--fin-surface);
+  color: var(--fin-text);
+}
+
+/* Native form controls used by risk-portal business pages */
+.portal-input {
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--fin-border-strong);
+  border-radius: var(--fin-radius-sm);
+  background: var(--fin-surface);
+  color: var(--fin-text);
+  font-size: 13px;
+  line-height: 30px;
+  outline: none;
+}
+
+select.portal-input {
+  padding-right: 8px;
+}
+
+textarea.portal-input {
+  height: auto;
+  min-height: 72px;
+  padding: 6px 10px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.portal-input::placeholder {
+  color: var(--fin-text-disabled);
+}
+
+.portal-input:hover {
+  border-color: var(--fin-border-strong);
+}
+
+.portal-input:focus {
+  border-color: var(--fin-primary);
+  box-shadow: 0 0 0 1px var(--fin-primary);
+}
+
+.portal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.portal-field > label,
+.portal-field > span:first-child {
+  color: var(--fin-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* QueryFilterBar：顶部筛选条统一 30px，Label 不换行，栅格换行对齐 */
+.fin-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius-sm);
+  background: var(--fin-surface);
+}
+
+.fin-filter-bar__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  min-width: 0;
+}
+
+.fin-filter-bar__fields > label,
+.fin-filter-bar__fields > .fin-filter-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.fin-filter-bar__fields > label > span,
+.fin-filter-bar__fields .fin-filter-field > span {
+  color: var(--fin-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.fin-filter-bar .portal-input,
+.fin-filter-bar__fields .portal-input,
+.fin-filter-bar__fields input[type='date'],
+.fin-filter-bar__fields select {
+  box-sizing: border-box;
+  height: 30px;
+  min-height: 30px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
+  line-height: 28px;
+}
+
+.fin-filter-bar__fields .el-input,
+.fin-filter-bar__fields .el-select,
+.fin-filter-bar__fields .el-input-number {
+  width: 180px;
+  min-width: 180px;
+}
+
+.fin-filter-bar__fields .el-date-editor,
+.fin-filter-bar__fields .el-date-editor--daterange,
+.fin-filter-bar__fields .el-date-editor--datetimerange {
+  width: 240px;
+  min-width: 240px;
+}
+
+.fin-filter-bar__fields .el-input__wrapper,
+.fin-filter-bar__fields .el-select__wrapper,
+.fin-filter-bar__fields .el-date-editor .el-input__wrapper,
+.fin-filter-bar__fields .el-textarea__inner {
+  box-sizing: border-box;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--fin-radius-sm);
+  background-color: var(--fin-surface);
+  box-shadow: 0 0 0 1px var(--fin-border-strong) inset;
+  color: var(--fin-text);
+}
+
+.fin-filter-bar__fields .el-input__inner {
+  height: 28px;
+  line-height: 28px;
+  color: var(--fin-text);
+}
+
+.fin-filter-bar__fields .el-input__inner::placeholder,
+.fin-filter-bar__fields .el-select__placeholder {
+  color: var(--fin-text-disabled);
+}
+
+.fin-filter-bar__fields .el-input__wrapper.is-focus,
+.fin-filter-bar__fields .el-select__wrapper.is-focused,
+.fin-filter-bar__fields .el-select__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--fin-primary) inset;
+}
+
+.fin-filter-bar__button,
+.fin-filter-bar__actions button {
+  height: 30px;
+}
+
+/* 去 AI 化：收敛圆角、阴影与装饰性表面 */
+.fin-kpi,
+.home-panel,
+.home-hero,
+.portal-page {
+  box-shadow: none;
+}
+
+.portal-pill {
+  border-radius: var(--fin-radius-sm);
 }

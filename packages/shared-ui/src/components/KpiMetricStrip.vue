@@ -192,14 +192,14 @@ function toneClass(tone: string | undefined): string {
   gap: 4px;
   padding: 10px 12px;
   border: 1px solid var(--fin-border);
-  border-radius: var(--fin-radius);
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-surface);
+  box-shadow: none;
   color: var(--fin-text);
   text-align: left;
   cursor: pointer;
   transition:
     border-color 0.15s ease,
-    box-shadow 0.15s ease,
     background-color 0.15s ease;
 }
 
@@ -209,7 +209,6 @@ function toneClass(tone: string | undefined): string {
 
 .fin-kpi--clickable:hover {
   border-color: var(--fin-primary);
-  box-shadow: var(--fin-shadow-sm);
 }
 
 .fin-kpi--active {

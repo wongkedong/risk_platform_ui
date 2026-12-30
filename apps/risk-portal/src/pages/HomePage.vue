@@ -62,7 +62,6 @@ const { chartPalette } = useTheme();
 
 const user = computed(() => authStore.user.value);
 const roles = computed(() => authStore.roles.value);
-const displayName = computed(() => user.value?.username || user.value?.userId || '用户');
 const roleText = computed(() =>
   roles.value.length > 0 ? roles.value.map((role) => role.roleName).join(' / ') : '普通用户',
 );
@@ -784,11 +783,11 @@ onMounted(() => {
   <div class="home-dashboard" data-testid="home-page">
     <header class="home-hero">
       <div>
-        <h2 class="home-hero__title">欢迎回来，{{ displayName }}</h2>
+        <h2 class="home-hero__title">风险绩效总览</h2>
         <p class="home-hero__desc">
-          机构级风控绩效总览驾驶舱 · 平台日
+          平台日
           <strong class="fin-tabular-nums">{{ bizDate || '--' }}</strong>
-          · 已启用 <strong class="fin-tabular-nums">{{ enabledModules.length }}</strong> 个能力切片
+          · 已启用 <strong class="fin-tabular-nums">{{ enabledModules.length }}</strong> 个业务模块
         </p>
       </div>
       <div class="home-hero__actions">
@@ -879,10 +878,8 @@ onMounted(() => {
     <section class="home-section" data-testid="home-widget-section">
       <header class="home-section__header">
         <div>
-          <h3 class="home-section__title">业务切片看板</h3>
-          <p class="home-section__desc">
-            自动承接已启用能力切片的 DashboardWidgetExt 卡片，点击可直达对应业务页面。
-          </p>
+          <h3 class="home-section__title">业务看板</h3>
+          <p class="home-section__desc">按当前权限与已启用业务模块展示的数据看板入口。</p>
         </div>
         <span class="portal-tag">{{ dashboardWidgetCards.length }} 个已启用卡片</span>
       </header>
@@ -913,8 +910,7 @@ onMounted(() => {
           <div class="home-widget-card__metric-label">{{ card.metricLabel || '' }}</div>
           <p class="home-widget-card__desc">{{ card.description }}</p>
           <div class="home-widget-card__footer">
-            <span>进入业务页</span>
-            <span aria-hidden="true">→</span>
+            <span>查看</span>
           </div>
         </button>
       </div>
@@ -927,7 +923,7 @@ onMounted(() => {
       <header class="home-section__header">
         <div>
           <h3 class="home-section__title">快捷入口</h3>
-          <p class="home-section__desc">按权限与能力裁剪后的业务菜单快捷入口。</p>
+          <p class="home-section__desc">常用业务页面入口。</p>
         </div>
       </header>
       <div class="home-quick-links">
@@ -960,18 +956,16 @@ onMounted(() => {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border: 1px solid var(--fin-border);
-  border-radius: var(--fin-radius);
-  background:
-    radial-gradient(circle at 92% 20%, color-mix(in srgb, var(--fin-primary) 12%, transparent), transparent 45%),
-    var(--fin-surface);
-  box-shadow: var(--fin-shadow-sm);
+  border-radius: var(--fin-radius-sm);
+  background: var(--fin-surface);
+  box-shadow: none;
 }
 
 .home-hero__title {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .home-hero__desc {
@@ -1025,11 +1019,10 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 12px;
   border: 1px solid var(--fin-border);
-  border-radius: var(--fin-radius);
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-surface);
-  box-shadow: var(--fin-shadow-sm);
   min-width: 0;
 }
 
@@ -1090,25 +1083,22 @@ onMounted(() => {
   flex-direction: column;
   align-items: stretch;
   gap: 5px;
-  padding: 12px 14px;
+  padding: 12px;
   border: 1px solid var(--fin-border);
-  border-left: 3px solid var(--fin-primary);
-  border-radius: var(--fin-radius);
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-surface);
   color: var(--fin-text);
   text-align: left;
   cursor: pointer;
-  box-shadow: var(--fin-shadow-sm);
+  box-shadow: none;
   transition:
     border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.15s ease;
+    background-color 0.15s ease;
 }
 
 .home-widget-card:hover {
   border-color: var(--fin-primary);
-  box-shadow: var(--fin-shadow-md);
-  transform: translateY(-1px);
+  box-shadow: none;
 }
 
 .home-widget-card--success {

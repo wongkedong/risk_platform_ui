@@ -556,7 +556,9 @@ onMounted(() => {
 }
 
 .group-filter-input {
-  width: 170px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 
 .group-section {
@@ -608,7 +610,7 @@ onMounted(() => {
 .group-percentile__track {
   flex: 1;
   height: 6px;
-  border-radius: 999px;
+  border-radius: 2px;
   background: var(--fin-surface-muted);
   border: 1px solid var(--fin-border);
   overflow: hidden;
@@ -616,7 +618,7 @@ onMounted(() => {
 
 .group-percentile__bar {
   height: 100%;
-  border-radius: 999px;
+  border-radius: 2px;
   background: var(--fin-primary);
   transition: width 0.2s ease;
 }

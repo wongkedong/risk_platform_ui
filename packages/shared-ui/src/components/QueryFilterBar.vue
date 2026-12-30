@@ -226,7 +226,7 @@ function onReset(): void {
   gap: 8px;
   padding: 10px 12px;
   border: 1px solid var(--fin-border);
-  border-radius: var(--fin-radius);
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-surface);
 }
 
@@ -254,7 +254,7 @@ function onReset(): void {
   align-items: center;
   height: 18px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-primary-soft);
   color: var(--fin-primary);
   font-size: 11px;
@@ -276,7 +276,83 @@ function onReset(): void {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 10px;
+  gap: 10px 12px;
+  min-width: 0;
+}
+
+.fin-filter-bar__fields :deep(label),
+.fin-filter-bar__fields :deep(.fin-filter-field) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.fin-filter-bar__fields :deep(label) > span,
+.fin-filter-bar__fields :deep(.fin-filter-field) > span {
+  color: var(--fin-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.fin-filter-bar__fields :deep(.portal-input),
+.fin-filter-bar__fields :deep(input[type='date']),
+.fin-filter-bar__fields :deep(select) {
+  box-sizing: border-box;
+  height: 30px;
+  min-height: 30px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
+}
+
+.fin-filter-bar__fields :deep(.el-input),
+.fin-filter-bar__fields :deep(.el-select),
+.fin-filter-bar__fields :deep(.el-input-number) {
+  width: 180px;
+  min-width: 180px;
+}
+
+.fin-filter-bar__fields :deep(.el-date-editor),
+.fin-filter-bar__fields :deep(.el-date-editor--daterange),
+.fin-filter-bar__fields :deep(.el-date-editor--datetimerange) {
+  width: 240px;
+  min-width: 240px;
+}
+
+.fin-filter-bar__fields :deep(.el-input__wrapper),
+.fin-filter-bar__fields :deep(.el-select__wrapper),
+.fin-filter-bar__fields :deep(.el-date-editor .el-input__wrapper) {
+  box-sizing: border-box;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--fin-radius-sm);
+  background-color: var(--fin-surface);
+  box-shadow: 0 0 0 1px var(--fin-border-strong) inset;
+  color: var(--fin-text);
+}
+
+.fin-filter-bar__fields :deep(.el-input__wrapper.is-focus),
+.fin-filter-bar__fields :deep(.el-select__wrapper.is-focused),
+.fin-filter-bar__fields :deep(.el-select__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px var(--fin-primary) inset;
+}
+
+.fin-filter-bar__fields :deep(.el-input__inner) {
+  height: 28px;
+  line-height: 28px;
+  color: var(--fin-text);
+}
+
+.fin-filter-bar__fields :deep(.el-input__inner::placeholder),
+.fin-filter-bar__fields :deep(.el-select__placeholder) {
+  color: var(--fin-text-disabled);
 }
 
 .fin-filter-bar__presets {
@@ -290,10 +366,11 @@ function onReset(): void {
   margin-right: 2px;
   color: var(--fin-text-secondary);
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .fin-filter-bar__preset {
-  height: 22px;
+  height: 26px;
   padding: 0 8px;
   border: 1px solid var(--fin-border);
   border-radius: var(--fin-radius-sm);
@@ -328,8 +405,8 @@ function onReset(): void {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 26px;
-  padding: 0 10px;
+  height: 30px;
+  padding: 0 12px;
   border: 1px solid var(--fin-border-strong);
   border-radius: var(--fin-radius-sm);
   background: var(--fin-surface);
@@ -357,7 +434,7 @@ function onReset(): void {
 
 .fin-filter-bar__button--primary:hover:not(:disabled) {
   color: #fff;
-  filter: brightness(1.06);
+  filter: brightness(1.04);
 }
 
 .fin-filter-bar__button--ghost {

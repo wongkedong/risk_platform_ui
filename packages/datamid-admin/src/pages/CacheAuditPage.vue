@@ -297,7 +297,14 @@ onMounted(() => {
 .cache-toolbar__evict {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.cache-toolbar__filters .el-input,
+.cache-toolbar__evict .el-input {
+  width: 180px;
+  min-width: 180px;
 }
 
 .cache-toolbar__level {

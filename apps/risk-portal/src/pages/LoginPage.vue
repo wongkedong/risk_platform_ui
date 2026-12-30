@@ -79,10 +79,15 @@ async function handleSubmit(): Promise<void> {
       captchaId: captcha.value.captchaId,
       captchaCode: form.captchaCode.trim(),
     });
+    try {
+      await authStore.bootstrap();
+    } catch {
+      // Route guards will retry bootstrap and surface session errors if profile loading fails.
+    }
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '';
     const target = redirect && redirect.startsWith('/') && !redirect.startsWith('/login')
       ? redirect
-      : '/home';
+      : authStore.defaultLandingPath();
     await router.replace(target);
   } catch (error) {
     errorMessage.value = resolveError(error);
@@ -104,45 +109,13 @@ onMounted(() => {
       <div class="portal-login__brand">
         <div class="portal-login__mark">风</div>
         <div>
-          <h1 class="portal-login__title">风控数据平台工作台</h1>
-          <p class="portal-login__tagline">统一身份认证 · BCrypt + JWT · 中台运维与公共底座</p>
+          <h1 class="portal-login__title">风控数据平台</h1>
+          <p class="portal-login__tagline">统一登录入口</p>
         </div>
       </div>
       <p class="portal-login__lead">
-        面向机构投研与风险绩效管理的统一工作台，贯通主数据、风险监控、五级分类、三单管理、绩效归因与压力测试全链路。
+        面向机构投研与风险绩效管理，提供主数据、风险监控、五级分类、三单管理、绩效归因与压力测试等业务功能。
       </p>
-      <ul class="portal-login__features">
-        <li>
-          <span class="portal-login__feature-dot" aria-hidden="true" />
-          <span>统一身份认证与细粒度权限菜单裁剪</span>
-        </li>
-        <li>
-          <span class="portal-login__feature-dot" aria-hidden="true" />
-          <span>双主题金融终端 · 高密度等宽数值表格</span>
-        </li>
-        <li>
-          <span class="portal-login__feature-dot" aria-hidden="true" />
-          <span>实时监控预警与整改闭环工作流</span>
-        </li>
-        <li>
-          <span class="portal-login__feature-dot" aria-hidden="true" />
-          <span>可解释语义计算与异步导出下载中心</span>
-        </li>
-      </ul>
-      <dl class="portal-login__metrics">
-        <div class="portal-login__metric">
-          <dt>业务域</dt>
-          <dd class="fin-tabular-nums">7</dd>
-        </div>
-        <div class="portal-login__metric">
-          <dt>核心页面</dt>
-          <dd class="fin-tabular-nums">17</dd>
-        </div>
-        <div class="portal-login__metric">
-          <dt>主题模式</dt>
-          <dd>Light / Dark</dd>
-        </div>
-      </dl>
     </aside>
 
     <section class="portal-login__panel">
@@ -270,12 +243,9 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 18px;
+  gap: 16px;
   padding: 48px 56px;
-  background:
-    radial-gradient(circle at 14% 16%, color-mix(in srgb, var(--fin-primary) 20%, transparent), transparent 46%),
-    radial-gradient(circle at 86% 84%, color-mix(in srgb, var(--fin-success) 14%, transparent), transparent 42%),
-    var(--fin-surface-muted);
+  background: var(--fin-surface-muted);
   border-right: 1px solid var(--fin-border);
 }
 
@@ -286,21 +256,20 @@ onMounted(() => {
 }
 
 .portal-login__mark {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-primary);
   color: #fff;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
 }
 
 .portal-login__title {
   margin: 0;
-  font-size: 22px;
-  letter-spacing: 0.2px;
+  font-size: 20px;
 }
 
 .portal-login__tagline {
@@ -315,56 +284,6 @@ onMounted(() => {
   color: var(--fin-text-secondary);
   font-size: 13px;
   line-height: 22px;
-}
-
-.portal-login__features {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.portal-login__features li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.portal-login__feature-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--fin-primary);
-  flex-shrink: 0;
-}
-
-.portal-login__metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 8px 0 0;
-  max-width: 480px;
-}
-
-.portal-login__metric {
-  padding: 10px 12px;
-  border: 1px solid var(--fin-border);
-  border-radius: var(--fin-radius);
-  background: var(--fin-surface);
-}
-
-.portal-login__metric dt {
-  color: var(--fin-text-secondary);
-  font-size: 11px;
-}
-
-.portal-login__metric dd {
-  margin: 2px 0 0;
-  font-size: 16px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 .portal-login__panel {
@@ -384,15 +303,15 @@ onMounted(() => {
 .portal-login__card {
   width: 400px;
   max-width: 100%;
-  padding: 26px 26px 22px;
+  padding: 24px 24px 20px;
   background: var(--fin-surface);
   border: 1px solid var(--fin-border);
-  border-radius: 10px;
-  box-shadow: var(--fin-shadow-md);
+  border-radius: var(--fin-radius-sm);
+  box-shadow: none;
 }
 
 .portal-login__card-head {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .portal-login__card-title {

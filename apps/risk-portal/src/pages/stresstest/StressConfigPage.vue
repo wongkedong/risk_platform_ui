@@ -1008,7 +1008,9 @@ onMounted(() => {
 }
 
 .st-filter-input {
-  width: 220px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 
 .st-tabs {

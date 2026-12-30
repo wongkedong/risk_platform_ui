@@ -547,8 +547,9 @@ onMounted(() => {
 }
 
 .md-filter-input {
-  width: 200px;
-  height: 28px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 
 .md-curve-layout {
@@ -582,7 +583,8 @@ onMounted(() => {
 }
 
 .md-date-input {
-  width: 150px;
-  height: 28px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 </style>

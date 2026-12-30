@@ -8,6 +8,7 @@ declare module 'vue-router' {
     permission?: string;
     domain?: string;
     moduleId?: string;
+    workspace?: 'BUSINESS' | 'ADMIN';
     showInMenu?: boolean;
     notFound?: boolean;
   }

@@ -1018,7 +1018,9 @@ onMounted(() => {
 }
 
 .st-filter-input {
-  width: 220px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 
 .st-summary-grid {
@@ -1268,7 +1270,7 @@ onMounted(() => {
   display: inline-grid;
   place-items: center;
   height: 20px;
-  border-radius: 999px;
+  border-radius: 2px;
   background: var(--fin-primary-soft);
   color: var(--fin-primary);
   font-size: 11px;

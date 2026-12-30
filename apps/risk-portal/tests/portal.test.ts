@@ -6,7 +6,7 @@ import { httpClient, initTheme } from '@risk-platform/shared-ui';
 import LoginPage from '../src/pages/LoginPage.vue';
 import PortalLayout from '../src/layouts/PortalLayout.vue';
 import DownloadCenterDrawer from '../src/components/DownloadCenterDrawer.vue';
-import { createPortalRouter, portalMenuGroups, resetPortalRoutes } from '../src/router';
+import { adminMenuGroups, createPortalRouter, portalMenuGroups, resetPortalRoutes } from '../src/router';
 import { authStore } from '../src/stores/authStore';
 import {
   getDashboardWidgets,
@@ -198,26 +198,26 @@ describe('risk-portal guards and dynamic routes (T2-5-01 / T2-5-02)', () => {
 
     expect(router.currentRoute.value.path).toBe('/home');
     const paths = router.getRoutes().map((route) => route.path);
-    expect(paths).toContain('/datamid/datasources');
-    expect(paths).toContain('/datamid/models');
-    expect(paths).toContain('/datamid/etl');
-    expect(paths).toContain('/datamid/tasks');
-    expect(paths).toContain('/datamid/cache');
-    expect(paths).toContain('/datamid/semantic');
+    expect(paths).toContain('/admin/datasources');
+    expect(paths).toContain('/admin/models');
+    expect(paths).toContain('/admin/etl');
+    expect(paths).toContain('/admin/tasks');
+    expect(paths).toContain('/admin/cache');
+    expect(paths).toContain('/admin/semantic');
 
-    const group = portalMenuGroups.value.find((item) => item.key === 'datamid');
+    const group = adminMenuGroups.value.find((item) => item.key === 'datamid');
     expect(group?.title).toBe('中台配置');
     expect(group?.children.map((leaf) => leaf.path)).toEqual([
-      '/datamid/datasources',
-      '/datamid/models',
-      '/datamid/etl',
-      '/datamid/tasks',
-      '/datamid/cache',
-      '/datamid/semantic',
+      '/admin/datasources',
+      '/admin/models',
+      '/admin/etl',
+      '/admin/tasks',
+      '/admin/cache',
+      '/admin/semantic',
     ]);
 
-    await router.push('/datamid/datasources');
-    expect(router.currentRoute.value.path).toBe('/datamid/datasources');
+    await router.push('/admin/datasources');
+    expect(router.currentRoute.value.path).toBe('/admin/datasources');
   });
 
   it('hides datamid menus and redirects direct URL access to /403 for normal users', async () => {
@@ -236,11 +236,11 @@ describe('risk-portal guards and dynamic routes (T2-5-01 / T2-5-02)', () => {
     await router.push('/home');
     await router.isReady();
 
-    expect(portalMenuGroups.value.some((group) => group.key === 'datamid')).toBe(false);
+    expect(adminMenuGroups.value.some((group) => group.key === 'datamid')).toBe(false);
     const paths = router.getRoutes().map((route) => route.path);
-    expect(paths).not.toContain('/datamid/datasources');
+    expect(paths).not.toContain('/admin/datasources');
 
-    await router.push('/datamid/datasources');
+    await router.push('/admin/datasources');
     expect(router.currentRoute.value.path).toBe('/403');
   });
 
@@ -257,20 +257,20 @@ describe('risk-portal guards and dynamic routes (T2-5-01 / T2-5-02)', () => {
     httpClient.setTokens({ accessToken: 'admin-token' });
 
     const router = createPortalRouter({ history: createMemoryHistory() });
-    await router.push('/datamid/datasources');
+    await router.push('/admin/datasources');
     await router.isReady();
 
     expect(router.currentRoute.value.path).toBe('/403');
-    expect(portalMenuGroups.value.some((group) => group.key === 'datamid')).toBe(false);
+    expect(adminMenuGroups.value.some((group) => group.key === 'datamid')).toBe(false);
   });
 
   it('redirects unauthenticated access to login with redirect query', async () => {
     const router = createPortalRouter({ history: createMemoryHistory() });
-    await router.push('/datamid/models');
+    await router.push('/admin/models');
     await router.isReady();
 
     expect(router.currentRoute.value.path).toBe('/login');
-    expect(router.currentRoute.value.query.redirect).toBe('/datamid/models');
+    expect(router.currentRoute.value.query.redirect).toBe('/admin/models');
   });
 });
 

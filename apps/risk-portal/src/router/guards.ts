@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import type { RouteMeta, RouteRecordRaw, Router } from 'vue-router';
-import { authStore } from '../stores/authStore';
+import { authStore, type WorkspaceCode } from '../stores/authStore';
 import { getExtensionRoutes, getMenuOverrides } from '../extensions/registry';
 
 export interface PortalMenuLeaf {
@@ -19,12 +19,25 @@ export interface PortalMenuGroup {
 }
 
 export const PORTAL_ROOT_ROUTE_NAME = 'portal-root';
+export const ADMIN_ROOT_ROUTE_NAME = 'admin-root';
 export const PORTAL_NOT_FOUND_NAME = 'not-found';
 
 export const portalMenuGroups = ref<PortalMenuGroup[]>([]);
+export const adminMenuGroups = ref<PortalMenuGroup[]>([]);
+
+const BUSINESS_PATH_PREFIXES = [
+  '/home',
+  '/masterdata',
+  '/monitoring',
+  '/fivelevel',
+  '/threelist',
+  '/performance',
+  '/stresstest',
+  '/ext',
+];
 
 const dynamicRouteRemovers = new WeakMap<Router, Array<() => void>>();
-let knownPortalPaths = new Set<string>(['/home', '/403']);
+let knownPortalPaths = new Set<string>(['/home', '/403', '/admin']);
 
 function normalizePath(path: string): string {
   if (!path.startsWith('/')) {
@@ -35,6 +48,34 @@ function normalizePath(path: string): string {
 
 function toChildPath(path: string): string {
   return path.replace(/^\/+/, '');
+}
+
+export function workspaceOfPath(path: string): WorkspaceCode | null {
+  const normalized = normalizePath(path.split('?')[0].split('#')[0]);
+  if (normalized === '/admin' || normalized.startsWith('/admin/')) {
+    return 'ADMIN';
+  }
+  for (const prefix of BUSINESS_PATH_PREFIXES) {
+    if (normalized === prefix || normalized.startsWith(`${prefix}/`)) {
+      return 'BUSINESS';
+    }
+  }
+  return null;
+}
+
+export function toAdminPath(path: string): string {
+  const normalized = normalizePath(path);
+  if (normalized === '/admin' || normalized.startsWith('/admin/')) {
+    return normalized;
+  }
+  if (normalized.startsWith('/datamid/')) {
+    return `/admin/${normalized.slice('/datamid/'.length)}`;
+  }
+  return `/admin/${normalized.replace(/^\/+/, '')}`;
+}
+
+function toAdminChildPath(path: string): string {
+  return path === '/admin' ? '' : path.replace(/^\/admin\//, '');
 }
 
 function resolveRequiredModule(meta: RouteMeta): string | undefined {
@@ -64,7 +105,8 @@ export function isKnownPortalPath(path: string): boolean {
     return true;
   }
   return (
-    normalized.startsWith('/datamid/') ||
+    normalized === '/admin' ||
+    normalized.startsWith('/admin/') ||
     normalized.startsWith('/masterdata/') ||
     normalized === '/masterdata' ||
     normalized.startsWith('/monitoring/') ||
@@ -93,7 +135,8 @@ export function resetPortalRoutes(router?: Router): void {
     clearDynamicRoutes(router);
   }
   portalMenuGroups.value = [];
-  knownPortalPaths = new Set<string>(['/home', '/403']);
+  adminMenuGroups.value = [];
+  knownPortalPaths = new Set<string>(['/home', '/403', '/admin']);
 }
 
 function routeTitle(route: RouteRecordRaw): string {
@@ -371,7 +414,8 @@ export async function loadStressTestRoutes(): Promise<RouteRecordRaw[]> {
 export async function installDynamicRoutes(router: Router): Promise<void> {
   clearDynamicRoutes(router);
   portalMenuGroups.value = [];
-  knownPortalPaths = new Set<string>(['/home', '/403']);
+  adminMenuGroups.value = [];
+  knownPortalPaths = new Set<string>(['/home', '/403', '/admin']);
 
   const datamidRoutes = await loadDatamidAdminRoutes();
   const masterDataRoutes = await loadMasterDataRoutes();
@@ -383,8 +427,9 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
   const extensionRoutes = getExtensionRoutes();
   const overrides = getMenuOverrides();
   const removers: Array<() => void> = [];
+  const canBusiness = authStore.canAccessWorkspace('BUSINESS');
+  const canAdmin = authStore.canAccessWorkspace('ADMIN');
 
-  const datamidMenu: PortalMenuLeaf[] = [];
   const masterDataMenu: PortalMenuLeaf[] = [];
   const monitoringMenu: PortalMenuLeaf[] = [];
   const fiveLevelMenu: PortalMenuLeaf[] = [];
@@ -394,7 +439,6 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
   const extensionMenu: PortalMenuLeaf[] = [];
 
   for (const route of [
-    ...datamidRoutes,
     ...masterDataRoutes,
     ...monitoringRoutes,
     ...fiveLevelRoutes,
@@ -403,6 +447,9 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
     ...stressTestRoutes,
   ]) {
     knownPortalPaths.add(normalizePath(route.path));
+    if (!canBusiness) {
+      continue;
+    }
     if (!canAccessRouteMeta((route.meta ?? {}) as RouteMeta)) {
       continue;
     }
@@ -410,7 +457,7 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
     const remove = router.addRoute(PORTAL_ROOT_ROUTE_NAME, {
       ...route,
       path: toChildPath(route.path),
-      meta: { ...(route.meta ?? {}), title },
+      meta: { ...(route.meta ?? {}), title, workspace: 'BUSINESS' },
     });
     removers.push(remove);
     if (!hidden) {
@@ -433,14 +480,15 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
         performanceMenu.push(leaf);
       } else if (domain === 'stresstest') {
         stressTestMenu.push(leaf);
-      } else {
-        datamidMenu.push(leaf);
       }
     }
   }
 
   for (const route of extensionRoutes) {
     knownPortalPaths.add(normalizePath(route.path));
+    if (!canBusiness) {
+      continue;
+    }
     if (!canAccessRouteMeta((route.meta ?? {}) as RouteMeta)) {
       continue;
     }
@@ -448,16 +496,43 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
     const remove = router.addRoute(PORTAL_ROOT_ROUTE_NAME, {
       ...route,
       path: toChildPath(route.path),
-      meta: { ...(route.meta ?? {}), title },
+      meta: { ...(route.meta ?? {}), title, workspace: 'BUSINESS' },
     });
     removers.push(remove);
     if (!hidden) {
       extensionMenu.push({
         path: normalizePath(route.path),
         title,
-        icon: '✦',
         permission: route.meta?.permission as string | undefined,
         moduleId: route.meta?.moduleId as string | undefined,
+      });
+    }
+  }
+
+  const adminMenu: PortalMenuLeaf[] = [];
+  for (const route of datamidRoutes) {
+    const adminPath = toAdminPath(route.path);
+    knownPortalPaths.add(adminPath);
+    if (!canAdmin) {
+      continue;
+    }
+    const meta = (route.meta ?? {}) as RouteMeta;
+    if (!canAccessRouteMeta(meta)) {
+      continue;
+    }
+    const { title, hidden } = resolveOverriddenTitle(overrides, route);
+    const remove = router.addRoute(ADMIN_ROOT_ROUTE_NAME, {
+      ...route,
+      path: toAdminChildPath(adminPath),
+      meta: { ...meta, title, workspace: 'ADMIN' },
+    });
+    removers.push(remove);
+    if (!hidden) {
+      adminMenu.push({
+        path: adminPath,
+        title,
+        permission: meta.permission as string | undefined,
+        moduleId: (meta.moduleId as string | undefined) ?? 'datamid-spi',
       });
     }
   }
@@ -465,38 +540,41 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
   dynamicRouteRemovers.set(router, removers);
 
   const groups: PortalMenuGroup[] = [];
-  if (datamidMenu.length > 0) {
-    groups.push({ key: 'datamid', title: '中台配置', icon: '⚙', children: datamidMenu });
-  }
   if (masterDataMenu.length > 0) {
-    groups.push({ key: 'masterdata', title: '主数据管理', icon: '🗂', children: masterDataMenu });
+    groups.push({ key: 'masterdata', title: '主数据管理', children: masterDataMenu });
   }
   if (monitoringMenu.length > 0) {
-    groups.push({ key: 'monitoring', title: '风险监控', icon: '📈', children: monitoringMenu });
+    groups.push({ key: 'monitoring', title: '风险监控', children: monitoringMenu });
   }
   if (fiveLevelMenu.length > 0) {
-    groups.push({ key: 'fivelevel', title: '五级分类', icon: '🏷', children: fiveLevelMenu });
+    groups.push({ key: 'fivelevel', title: '五级分类', children: fiveLevelMenu });
   }
   if (threeListMenu.length > 0) {
-    groups.push({ key: 'threelist', title: '三单管理', icon: '📋', children: threeListMenu });
+    groups.push({ key: 'threelist', title: '三单管理', children: threeListMenu });
   }
   if (performanceMenu.length > 0) {
-    groups.push({ key: 'performance', title: '绩效分析', icon: '📊', children: performanceMenu });
+    groups.push({ key: 'performance', title: '绩效分析', children: performanceMenu });
   }
   if (stressTestMenu.length > 0) {
-    groups.push({ key: 'stresstest', title: '压力测试', icon: '🧪', children: stressTestMenu });
+    groups.push({ key: 'stresstest', title: '压力测试', children: stressTestMenu });
   }
   if (extensionMenu.length > 0) {
-    groups.push({ key: 'extensions', title: '扩展应用', icon: '🧩', children: extensionMenu });
+    groups.push({ key: 'extensions', title: '扩展应用', children: extensionMenu });
   }
   portalMenuGroups.value = groups;
+
+  const adminGroups: PortalMenuGroup[] = [];
+  if (adminMenu.length > 0) {
+    adminGroups.push({ key: 'datamid', title: '中台配置', children: adminMenu });
+  }
+  adminMenuGroups.value = adminGroups;
 }
 
 export function attachPortalGuards(router: Router): void {
   router.beforeEach(async (to) => {
     if (to.meta.public === true) {
       if (to.path === '/login' && authStore.hasToken()) {
-        return { path: '/home' };
+        return { path: authStore.defaultLandingPath() };
       }
       return true;
     }
@@ -509,10 +587,12 @@ export function attachPortalGuards(router: Router): void {
       };
     }
 
+    let justInitialized = false;
     if (!authStore.state.initialized) {
       try {
         await authStore.bootstrap();
         await installDynamicRoutes(router);
+        justInitialized = true;
       } catch {
         authStore.resetSession();
         resetPortalRoutes(router);
@@ -521,7 +601,21 @@ export function attachPortalGuards(router: Router): void {
           query: { redirect: to.fullPath },
         };
       }
+    }
 
+    if (to.path === '/') {
+      return { path: authStore.defaultLandingPath(), replace: true };
+    }
+
+    const requestedWorkspace = to.path === '/403' ? null : workspaceOfPath(to.path);
+    if (requestedWorkspace && !authStore.canAccessWorkspace(requestedWorkspace)) {
+      if (requestedWorkspace === 'ADMIN') {
+        return { path: '/403', replace: true };
+      }
+      return { path: '/admin', replace: true };
+    }
+
+    if (justInitialized) {
       const resolved = router.resolve(to.fullPath);
       if (resolved.matched.length === 0 || resolved.name === PORTAL_NOT_FOUND_NAME) {
         if (isKnownPortalPath(to.path)) {
@@ -534,10 +628,6 @@ export function attachPortalGuards(router: Router): void {
       }
     }
 
-    if (to.path === '/') {
-      return { path: '/home', replace: true };
-    }
-
     const requiredPermission = to.meta.permission;
     if (requiredPermission && !authStore.hasPermission(requiredPermission)) {
       return { path: '/403', replace: true };
@@ -548,6 +638,9 @@ export function attachPortalGuards(router: Router): void {
     }
     if (to.name === PORTAL_NOT_FOUND_NAME && isKnownPortalPath(to.path)) {
       return { path: '/403', replace: true };
+    }
+    if (requestedWorkspace) {
+      authStore.setActiveWorkspace(requestedWorkspace);
     }
     return true;
   });

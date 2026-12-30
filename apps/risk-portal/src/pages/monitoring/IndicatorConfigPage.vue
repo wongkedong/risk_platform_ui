@@ -1011,6 +1011,8 @@ onMounted(() => {
 
 .mon-filter-input {
   width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 
 .mon-split {

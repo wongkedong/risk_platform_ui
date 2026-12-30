@@ -369,7 +369,7 @@ watch(
 }
 
 .portal-progress__bar {
-  background: linear-gradient(90deg, var(--fin-primary), color-mix(in srgb, var(--fin-primary) 70%, #fff));
+  background: var(--fin-primary);
 }
 
 .portal-progress__text {

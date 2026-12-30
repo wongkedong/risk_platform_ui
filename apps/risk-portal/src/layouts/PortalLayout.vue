@@ -4,14 +4,10 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useTheme } from '@risk-platform/shared-ui';
 import DownloadCenterDrawer from '../components/DownloadCenterDrawer.vue';
 import { advanceBizDate, changePassword, fetchBizDate, type BizDateView } from '../api/portalApi';
-import { authStore } from '../stores/authStore';
+import { authStore, type WorkspaceTab } from '../stores/authStore';
 import { portalMenuGroups, resetPortalRoutes } from '../router';
 
-interface TabItem {
-  path: string;
-  title: string;
-  closable: boolean;
-}
+type TabItem = WorkspaceTab;
 
 const route = useRoute();
 const router = useRouter();
@@ -39,8 +35,9 @@ const canAdvanceBizDate = computed(
     authStore.hasPermission('platform:bizdate:update'),
 );
 
-const tabs = ref<TabItem[]>([{ path: '/home', title: '工作台', closable: false }]);
+const tabs = computed<TabItem[]>(() => authStore.state.bizTabs);
 const currentTitle = computed(() => (route.meta.title as string | undefined) || '工作台');
+const canSwitchWorkspace = computed(() => authStore.canSwitchWorkspace.value);
 
 const bizDate = ref<BizDateView | null>(null);
 const bizDateLoading = ref(false);
@@ -65,13 +62,7 @@ function ensureTab(): void {
   if (!path || path === '/login' || route.meta.notFound === true) {
     return;
   }
-  const title = currentTitle.value;
-  const existing = tabs.value.find((tab) => tab.path === path);
-  if (existing) {
-    existing.title = title;
-    return;
-  }
-  tabs.value = [...tabs.value, { path, title, closable: path !== '/home' }];
+  authStore.ensureTab('BUSINESS', path, currentTitle.value, path !== '/home');
 }
 
 function activateTab(tab: TabItem): void {
@@ -88,12 +79,17 @@ function closeTab(tab: TabItem): void {
   if (index < 0) {
     return;
   }
-  const nextTabs = tabs.value.filter((item) => item.path !== tab.path);
-  tabs.value = nextTabs;
+  authStore.closeTab('BUSINESS', tab.path);
   if (route.path === tab.path) {
+    const nextTabs = tabs.value;
     const fallback = nextTabs[index] ?? nextTabs[index - 1] ?? nextTabs[0];
     void router.push(fallback?.path ?? '/home');
   }
+}
+
+function switchToAdmin(): void {
+  authStore.switchWorkspace('ADMIN');
+  void router.push('/admin');
 }
 
 async function loadBizDate(): Promise<void> {
@@ -207,7 +203,6 @@ onMounted(() => {
           title="工作台"
           data-testid="menu-home"
         >
-          <span class="portal-menu-link__icon">⌂</span>
           <span class="portal-menu-link__text">工作台</span>
         </RouterLink>
 
@@ -218,7 +213,6 @@ onMounted(() => {
           :data-testid="`menu-group-${group.key}`"
         >
           <div class="portal-menu-group__title" :title="group.title">
-            <span class="portal-menu-group__icon">{{ group.icon }}</span>
             <span class="portal-menu-group__text">{{ group.title }}</span>
           </div>
           <RouterLink
@@ -230,7 +224,6 @@ onMounted(() => {
             :title="leaf.title"
             :data-testid="`menu-item-${leaf.path}`"
           >
-            <span class="portal-menu-link__icon">•</span>
             <span class="portal-menu-link__text">{{ leaf.title }}</span>
           </RouterLink>
         </div>
@@ -246,7 +239,7 @@ onMounted(() => {
           data-testid="toggle-sidebar"
           @click="toggleSidebar"
         >
-          {{ sidebarCollapsed ? '»' : '«' }}
+          {{ sidebarCollapsed ? '>' : '<' }}
         </button>
         <span class="portal-pill portal-pill--page">{{ currentTitle }}</span>
         <div class="portal-topbar__spacer"></div>
@@ -257,13 +250,18 @@ onMounted(() => {
             {{ bizDate?.bizDate || (bizDateLoading ? '加载中…' : '--') }}
           </span>
         </span>
-        <span
-          class="portal-pill portal-pill--spec"
-          :class="`portal-pill--spec-${platformSpec}`"
-          data-testid="spec-badge"
-        >
+        <span class="portal-pill portal-pill--spec" :class="`portal-pill--spec-${platformSpec}`" data-testid="spec-badge">
           {{ platformSpec }}
         </span>
+        <button
+          v-if="canSwitchWorkspace"
+          class="portal-button portal-button--small"
+          type="button"
+          data-testid="workspace-switch"
+          @click="switchToAdmin"
+        >
+          管理控制台
+        </button>
         <button
           v-if="canAdvanceBizDate"
           class="portal-button portal-button--small"

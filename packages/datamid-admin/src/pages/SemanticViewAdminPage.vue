@@ -391,7 +391,7 @@ onMounted(() => {
               data-testid="export-semantic-view"
               @click="runExport"
             >
-              一键导出
+              导出
             </ElButton>
           </div>
         </section>
@@ -573,7 +573,7 @@ onMounted(() => {
   gap: 4px;
   padding: 2px 8px;
   border: 1px solid var(--fin-border);
-  border-radius: 10px;
+  border-radius: var(--fin-radius-sm);
   font-size: 12px;
 }
 

@@ -47,6 +47,7 @@ export interface PortalMenuNode {
   urlPath: string | null;
   routerUrl: string | null;
   componentUrl: string | null;
+  workspace?: 'BUSINESS' | 'ADMIN' | 'COMMON' | string;
   children: PortalMenuNode[];
 }
 
@@ -55,6 +56,8 @@ export interface PortalProfile {
   roles: PortalRole[];
   permissions: string[];
   menus: PortalMenuNode[];
+  workspaces?: string[];
+  menusByWorkspace?: Record<string, PortalMenuNode[]>;
 }
 
 export interface CapabilityModule {

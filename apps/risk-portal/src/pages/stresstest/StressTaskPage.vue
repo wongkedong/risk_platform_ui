@@ -660,7 +660,9 @@ onMounted(() => {
 }
 
 .st-filter-input {
-  width: 220px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 
 .st-row-actions {
@@ -756,7 +758,7 @@ onMounted(() => {
 
 .st-progress-track {
   height: 8px;
-  border-radius: 999px;
+  border-radius: 2px;
   background: var(--fin-surface-muted);
   overflow: hidden;
 }

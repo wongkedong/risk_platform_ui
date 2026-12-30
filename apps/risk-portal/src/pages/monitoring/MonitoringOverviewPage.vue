@@ -617,7 +617,9 @@ onMounted(() => {
 }
 
 .mon-filter-input {
-  width: 170px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 
 .mon-kpi {

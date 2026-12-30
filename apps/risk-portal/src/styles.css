@@ -33,7 +33,7 @@ select {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 30px;
+  height: 32px;
   padding: 0 12px;
   border: 1px solid var(--fin-border-strong);
   border-radius: var(--fin-radius-sm);
@@ -62,7 +62,7 @@ select {
 
 .portal-button--primary:hover:not(:disabled) {
   color: #fff;
-  filter: brightness(1.08);
+  filter: brightness(1.04);
 }
 
 .portal-button--danger {
@@ -76,31 +76,49 @@ select {
 }
 
 .portal-button--small {
-  height: 24px;
+  height: 28px;
   padding: 0 8px;
   font-size: 12px;
 }
 
 .portal-input {
+  box-sizing: border-box;
   width: 100%;
-  height: 34px;
+  height: 32px;
   padding: 0 10px;
   border: 1px solid var(--fin-border-strong);
   border-radius: var(--fin-radius-sm);
   background: var(--fin-surface);
   color: var(--fin-text);
+  font-size: 13px;
   outline: none;
+}
+
+select.portal-input {
+  padding-right: 8px;
+}
+
+textarea.portal-input {
+  height: auto;
+  min-height: 72px;
+  padding: 6px 10px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.portal-input::placeholder {
+  color: var(--fin-text-disabled);
 }
 
 .portal-input:focus {
   border-color: var(--fin-primary);
-  box-shadow: 0 0 0 2px var(--fin-primary-soft);
+  box-shadow: 0 0 0 1px var(--fin-primary);
 }
 
 .portal-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -147,10 +165,7 @@ select {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background:
-    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--fin-primary) 18%, transparent), transparent 42%),
-    radial-gradient(circle at 88% 82%, color-mix(in srgb, var(--fin-success) 14%, transparent), transparent 40%),
-    var(--fin-bg);
+  background: var(--fin-bg);
 }
 
 .portal-login__card {
@@ -159,8 +174,8 @@ select {
   padding: 28px;
   background: var(--fin-surface);
   border: 1px solid var(--fin-border);
-  border-radius: 10px;
-  box-shadow: var(--fin-shadow-md);
+  border-radius: var(--fin-radius-sm);
+  box-shadow: none;
 }
 
 .portal-login__brand {
@@ -175,7 +190,7 @@ select {
   height: 36px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-primary);
   color: #fff;
   font-weight: 700;
@@ -195,13 +210,16 @@ select {
 .portal-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 14px;
+  gap: 4px;
+  margin-bottom: 12px;
 }
 
 .portal-field > label {
   color: var(--fin-text-secondary);
   font-size: 12px;
+  line-height: 18px;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .portal-captcha {
@@ -213,7 +231,7 @@ select {
 
 .portal-captcha__image {
   width: 124px;
-  height: 34px;
+  height: 32px;
   border: 1px solid var(--fin-border-strong);
   border-radius: var(--fin-radius-sm);
   background: var(--fin-surface-muted);
@@ -225,7 +243,7 @@ select {
   display: grid;
   place-items: center;
   width: 124px;
-  height: 34px;
+  height: 32px;
   border: 1px dashed var(--fin-border-strong);
   border-radius: var(--fin-radius-sm);
   color: var(--fin-text-secondary);
@@ -357,7 +375,7 @@ select {
   height: 28px;
   padding: 0 10px;
   border: 1px solid var(--fin-border);
-  border-radius: 999px;
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-surface-muted);
   font-size: 12px;
 }
@@ -401,7 +419,7 @@ select {
   width: 16px;
   height: 16px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--fin-radius-sm);
   background: transparent;
   color: var(--fin-text-secondary);
   cursor: pointer;
@@ -420,11 +438,11 @@ select {
 }
 
 .portal-page {
-  padding: 18px;
-  border-radius: var(--fin-radius);
+  padding: 14px;
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-surface);
   border: 1px solid var(--fin-border);
-  box-shadow: var(--fin-shadow-sm);
+  box-shadow: none;
 }
 
 .portal-page__title {
@@ -509,10 +527,10 @@ select {
   width: 420px;
   max-width: 100%;
   padding: 18px;
-  border-radius: 8px;
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-surface);
   border: 1px solid var(--fin-border);
-  box-shadow: var(--fin-shadow-md);
+  box-shadow: var(--fin-shadow-sm);
 }
 
 .portal-modal__header {
@@ -609,7 +627,7 @@ select {
 
 .portal-progress {
   height: 6px;
-  border-radius: 999px;
+  border-radius: 2px;
   background: var(--fin-border);
   overflow: hidden;
   margin-top: 6px;

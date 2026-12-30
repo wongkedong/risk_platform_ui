@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
+import { authStore } from '../stores/authStore';
 
 const router = useRouter();
 
 function goHome(): void {
-  void router.push('/home');
+  void router.push(authStore.defaultLandingPath());
 }
 </script>
 

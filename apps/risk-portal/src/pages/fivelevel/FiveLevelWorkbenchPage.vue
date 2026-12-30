@@ -950,7 +950,9 @@ onMounted(() => {
 }
 
 .fl-filter-input {
-  width: 160px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 
 .fl-row-actions {
@@ -1034,7 +1036,7 @@ onMounted(() => {
 }
 
 .fl-batch-res {
-  height: 28px;
+  min-width: 120px;
 }
 
 .fl-log-form {

@@ -310,7 +310,6 @@ defineExpose({
       class="fin-chart__placeholder"
       data-testid="fin-chart-empty"
     >
-      <span class="fin-chart__empty-icon" aria-hidden="true">◔</span>
       <span>{{ emptyText }}</span>
     </div>
   </div>

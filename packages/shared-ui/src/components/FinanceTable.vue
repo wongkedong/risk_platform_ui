@@ -756,7 +756,6 @@ defineExpose({
             data-testid="fin-table-empty"
             :style="{ height: `${Math.max(height - headerHeight, 0)}px` }"
           >
-            <span class="fin-table__empty-icon" aria-hidden="true">◔</span>
             <span>{{ emptyText }}</span>
           </div>
           <template v-else>
@@ -847,7 +846,7 @@ defineExpose({
   flex-direction: column;
   width: 100%;
   border: 1px solid var(--fin-border);
-  border-radius: var(--fin-radius);
+  border-radius: var(--fin-radius-sm);
   background: var(--fin-surface);
   color: var(--fin-text);
   overflow: visible;
@@ -1086,25 +1085,8 @@ defineExpose({
 .fin-table__skeleton-bar {
   display: block;
   height: 10px;
-  border-radius: 3px;
-  background: linear-gradient(
-    90deg,
-    var(--fin-surface-muted) 25%,
-    var(--fin-border) 50%,
-    var(--fin-surface-muted) 75%
-  );
-  background-size: 200% 100%;
-  animation: fin-table-shimmer 1.4s ease infinite;
-}
-
-@keyframes fin-table-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-
-  100% {
-    background-position: -200% 0;
-  }
+  border-radius: 2px;
+  background: var(--fin-surface-muted);
 }
 
 .fin-table__footer-wrap {

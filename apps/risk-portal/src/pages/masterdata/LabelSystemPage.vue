@@ -637,7 +637,9 @@ onMounted(() => {
 }
 
 .md-filter-input {
-  width: 220px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 
 .md-row-actions {

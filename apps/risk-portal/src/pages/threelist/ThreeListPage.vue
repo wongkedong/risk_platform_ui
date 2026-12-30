@@ -835,7 +835,7 @@ onMounted(() => {
 
 .tl-batch-select {
   width: 150px;
-  height: 28px;
+  min-width: 140px;
 }
 
 .tl-toolbar {
@@ -878,7 +878,9 @@ onMounted(() => {
 }
 
 .tl-filter-input {
-  width: 160px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 100%;
 }
 
 .tl-pager {
