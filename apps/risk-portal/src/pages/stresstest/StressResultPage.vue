@@ -2,15 +2,18 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import {
+  DetailDrawer,
   FinanceChart,
   FinanceTable,
   ImportExportBar,
+  KpiMetricStrip,
   QueryFilterBar,
   formatAmount,
   formatPercent,
   useTablePreference,
   type FinanceChartOption,
   type FinanceTableColumn,
+  type KpiMetricItem,
 } from '@risk-platform/shared-ui';
 import {
   describeError,
@@ -191,32 +194,158 @@ const assetColumns: FinanceTableColumn<StressAssetView>[] = [
   },
 ];
 
-const summaryCards = computed(() => [
+interface TierComputation {
+  key: 'light' | 'moderate' | 'heavy';
+  label: string;
+  pnlTotal: string;
+  rateAvg: string;
+  coveredCount: number;
+  available: boolean;
+  tone: 'primary' | 'warning' | 'danger';
+  testid: string;
+}
+
+const tierFieldCandidates: Array<{
+  key: TierComputation['key'];
+  label: string;
+  tone: TierComputation['tone'];
+  testid: string;
+  pnlKeys: string[];
+  rateKeys: string[];
+}> = [
+  {
+    key: 'light',
+    label: '轻度冲击',
+    tone: 'primary',
+    testid: 'stress-tier-light',
+    pnlKeys: ['nvFallAmtLight'],
+    rateKeys: ['netValueFallLight'],
+  },
+  {
+    key: 'moderate',
+    label: '中度冲击',
+    tone: 'warning',
+    testid: 'stress-tier-moderate',
+    pnlKeys: ['nvFallAmtModerate', 'nvFallAmtMiddle', 'nvFallAmtMedium'],
+    rateKeys: ['netValueFallModerate', 'netValueFallMiddle', 'netValueFallMedium'],
+  },
+  {
+    key: 'heavy',
+    label: '重度冲击',
+    tone: 'danger',
+    testid: 'stress-tier-heavy',
+    pnlKeys: ['nvFallAmtHeavy', 'nvFallAmtSerious'],
+    rateKeys: ['netValueFallHeavy', 'netValueFallSerious'],
+  },
+];
+
+function readNumericField(row: StressPortfolioView, keys: string[]): number | null {
+  for (const key of keys) {
+    const raw = row[key];
+    if (raw === null || raw === undefined || raw === '') {
+      continue;
+    }
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+const tierComparisons = computed<TierComputation[]>(() =>
+  tierFieldCandidates.map((tier) => {
+    let pnlSum = 0;
+    let rateSum = 0;
+    let pnlCount = 0;
+    let rateCount = 0;
+    for (const row of portfolios.value) {
+      const pnl = readNumericField(row, tier.pnlKeys);
+      if (pnl !== null) {
+        pnlSum += pnl;
+        pnlCount += 1;
+      }
+      const rate = readNumericField(row, tier.rateKeys);
+      if (rate !== null) {
+        rateSum += rate;
+        rateCount += 1;
+      }
+    }
+    const available = pnlCount > 0 || rateCount > 0;
+    return {
+      key: tier.key,
+      label: tier.label,
+      pnlTotal: pnlCount > 0 ? formatAmount(pnlSum, { precision: 2 }) : '-',
+      rateAvg:
+        rateCount > 0
+          ? formatPercent(rateSum / rateCount, { precision: 4, fromRatio: true })
+          : '-',
+      coveredCount: Math.max(pnlCount, rateCount),
+      available,
+      tone: tier.tone,
+      testid: tier.testid,
+    };
+  }),
+);
+
+const summaryKpiItems = computed<KpiMetricItem[]>(() => [
   {
     key: 'portfolioCount',
-    label: '组合数量',
+    title: '组合数量',
     value: String(summary.value.portfolioCount ?? portfolios.value.length),
-    testid: 'stress-summary-portfolio-count',
+    unit: '只',
+    tone: 'primary',
   },
   {
     key: 'totalNetAsset',
-    label: '合计净资产',
+    title: '合计净资产',
     value: formatAmount(summary.value.totalNetAsset as string | number, { precision: 2 }),
-    testid: 'stress-summary-total-net-asset',
   },
   {
     key: 'totalPnl',
-    label: '合计轻度损益',
+    title: '合计轻度损益',
     value: formatAmount(summary.value.totalPnl as string | number, { precision: 2 }),
-    testid: 'stress-summary-total-pnl',
+    tone: 'up',
   },
   {
     key: 'worstPortId',
-    label: '最差冲击组合',
+    title: '最差冲击组合',
     value: String(summary.value.worstPortId ?? '-'),
-    testid: 'stress-summary-worst-port',
+    tone: 'warning',
   },
 ]);
+
+const calcProcSteps = computed<string[]>(() => splitCalcSteps(explainData.value?.calcProc ?? ''));
+
+function splitCalcSteps(text: string): string[] {
+  return String(text ?? '')
+    .split(/;\s*|\r?\n/)
+    .map((step) => step.trim())
+    .filter((step) => step.length > 0);
+}
+
+interface HighlightToken {
+  text: string;
+  accent: boolean;
+}
+
+function tokenizeStep(step: string): HighlightToken[] {
+  const tokens: HighlightToken[] = [];
+  const pattern = /(-?\d+(?:\.\d+)?%?|ΔP|Δy|D_mod|NAV|shockBp|shockedNav)/g;
+  let lastIndex = 0;
+  for (const match of step.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > lastIndex) {
+      tokens.push({ text: step.slice(lastIndex, index), accent: false });
+    }
+    tokens.push({ text: match[0], accent: true });
+    lastIndex = index + match[0].length;
+  }
+  if (lastIndex < step.length) {
+    tokens.push({ text: step.slice(lastIndex), accent: false });
+  }
+  return tokens;
+}
 
 async function loadAssets(portId: string, page = 1): Promise<void> {
   if (!testId.value.trim() || !portId) {
@@ -292,20 +421,31 @@ function switchTab(tab: ResultTab): void {
   activeTab.value = tab;
 }
 
-async function openExplain(portId: string, indId: string): Promise<void> {
+async function openExplain(
+  portId: string,
+  indId: string,
+  fallbackPortId?: string,
+): Promise<void> {
   explainVisible.value = true;
   explainLoading.value = true;
   explainError.value = null;
   explainData.value = null;
-  explainPortId.value = portId;
+  explainPortId.value = portId || fallbackPortId || '';
   explainIndId.value = indId;
   try {
-    explainData.value = await fetchStressExplain(testId.value.trim(), { portId, indId });
+    explainData.value = await fetchStressExplain(testId.value.trim(), {
+      portId: explainPortId.value,
+      indId,
+    });
   } catch (err) {
     explainError.value = describeError(err).message;
   } finally {
     explainLoading.value = false;
   }
+}
+
+function formatMetricValue(value: unknown, precision = 2): string {
+  return formatAmount(value as string | number, { precision });
 }
 
 function onPortfolioRowClick(row: StressPortfolioView): void {
@@ -447,20 +587,48 @@ onMounted(() => {
         {{ selectionNotice }}
       </div>
 
-      <div class="st-summary-grid" data-testid="stress-result-summary">
+      <div data-testid="stress-result-summary">
+        <KpiMetricStrip
+          class="st-summary-kpi"
+          :items="summaryKpiItems"
+          :loading="loading"
+          :selectable="false"
+        />
+      </div>
+
+      <div class="st-tier-grid" data-testid="stress-tier-comparison">
         <article
-          v-for="card in summaryCards"
-          :key="card.key"
-          class="st-summary-card"
-          :data-testid="card.testid"
+          v-for="tier in tierComparisons"
+          :key="tier.key"
+          class="st-tier-card"
+          :class="[
+            `st-tier-card--${tier.tone}`,
+            { 'st-tier-card--empty': !tier.available },
+          ]"
+          :data-testid="tier.testid"
+          :data-available="tier.available ? 'true' : 'false'"
         >
-          <span class="st-summary-card__label">{{ card.label }}</span>
-          <strong class="st-summary-card__value">{{ card.value }}</strong>
+          <header class="st-tier-card__header">
+            <span class="st-tier-card__label">{{ tier.label }}冲击</span>
+            <span class="st-tier-card__count fin-tabular-nums">
+              覆盖 {{ tier.coveredCount }} 只组合
+            </span>
+          </header>
+          <div class="st-tier-card__metrics">
+            <div class="st-tier-card__metric">
+              <span class="st-tier-card__metric-label">合计损益</span>
+              <strong class="st-tier-card__metric-value fin-tabular-nums">{{ tier.pnlTotal }}</strong>
+            </div>
+            <div class="st-tier-card__metric">
+              <span class="st-tier-card__metric-label">平均净值变动率</span>
+              <strong class="st-tier-card__metric-value fin-tabular-nums">{{ tier.rateAvg }}</strong>
+            </div>
+          </div>
         </article>
       </div>
 
       <div class="st-chart-card" data-testid="stress-result-chart">
-        <div class="st-card-title">组合级轻度冲击对比</div>
+        <div class="st-card-title">组合级冲击对比（轻度 / 中度 / 重度）</div>
         <FinanceChart :option="portfolioChartOption" :height="260" :loading="loading" />
       </div>
 
@@ -476,6 +644,16 @@ onMounted(() => {
           :preference-saver="portfolioPreference.preferenceSaver"
           @row-click="onPortfolioRowClick"
         >
+          <template #cell-netAsset="{ row }">
+            <button
+              type="button"
+              class="st-link-button"
+              :data-testid="`open-calc-proc-${row.portId}-netAsset`"
+              @click.stop="openExplain(row.portId, 'NET_ASSET')"
+            >
+              {{ formatMetricValue(row.netAsset) }}
+            </button>
+          </template>
           <template #cell-nvFallAmtLight="{ row }">
             <button
               type="button"
@@ -484,6 +662,36 @@ onMounted(() => {
               @click.stop="openExplain(row.portId, 'NET_VALUE_FALL_AMT')"
             >
               {{ formatAmount(row.nvFallAmtLight, { precision: 2 }) }}
+            </button>
+          </template>
+          <template #cell-netValueFallLight="{ row }">
+            <button
+              type="button"
+              class="st-link-button"
+              :data-testid="`open-calc-proc-${row.portId}-netValueFallLight`"
+              @click.stop="openExplain(row.portId, 'NET_VALUE_FALL_RATE')"
+            >
+              {{ formatPercent(row.netValueFallLight, { precision: 4, fromRatio: true }) }}
+            </button>
+          </template>
+          <template #cell-pressNvLight="{ row }">
+            <button
+              type="button"
+              class="st-link-button"
+              :data-testid="`open-calc-proc-${row.portId}-pressNvLight`"
+              @click.stop="openExplain(row.portId, 'PRESS_NV')"
+            >
+              {{ formatAmount(row.pressNvLight, { precision: 2 }) }}
+            </button>
+          </template>
+          <template #cell-avgRemainDuraionCth="{ row }">
+            <button
+              type="button"
+              class="st-link-button"
+              :data-testid="`open-calc-proc-${row.portId}-avgRemainDuraionCth`"
+              @click.stop="openExplain(row.portId, 'AVG_REMAIN_DURATION')"
+            >
+              {{ formatDecimal(row.avgRemainDuraionCth, 4) }}
             </button>
           </template>
           <template #cell-actions="{ row }">
@@ -537,7 +745,48 @@ onMounted(() => {
           :height="300"
           :preference-loader="assetPreference.preferenceLoader"
           :preference-saver="assetPreference.preferenceSaver"
-        />
+        >
+          <template #cell-fullMv="{ row }">
+            <button
+              type="button"
+              class="st-link-button"
+              :data-testid="`open-asset-calc-proc-${row.secId}-fullMv`"
+              @click.stop="openExplain(row.portId, 'FULL_MV', selectedPortId)"
+            >
+              {{ formatMetricValue(row.fullMv) }}
+            </button>
+          </template>
+          <template #cell-mDuration="{ row }">
+            <button
+              type="button"
+              class="st-link-button"
+              :data-testid="`open-asset-calc-proc-${row.secId}-mDuration`"
+              @click.stop="openExplain(row.portId, 'MODIFIED_DURATION', selectedPortId)"
+            >
+              {{ formatDecimal(row.mDuration, 4) }}
+            </button>
+          </template>
+          <template #cell-nvFallAmtLight="{ row }">
+            <button
+              type="button"
+              class="st-link-button"
+              :data-testid="`open-asset-calc-proc-${row.secId}-nvFallAmtLight`"
+              @click.stop="openExplain(row.portId, 'NET_VALUE_FALL_AMT', selectedPortId)"
+            >
+              {{ formatAmount(row.nvFallAmtLight, { precision: 2 }) }}
+            </button>
+          </template>
+          <template #cell-netValueFallLight="{ row }">
+            <button
+              type="button"
+              class="st-link-button"
+              :data-testid="`open-asset-calc-proc-${row.secId}-netValueFallLight`"
+              @click.stop="openExplain(row.portId, 'NET_VALUE_FALL_RATE', selectedPortId)"
+            >
+              {{ formatPercent(row.netValueFallLight, { precision: 4, fromRatio: true }) }}
+            </button>
+          </template>
+        </FinanceTable>
       </div>
       <div class="st-pager" data-testid="asset-pager">
         <span>共 {{ assetTotal }} 条资产，第 {{ assetPage }} 页</span>
@@ -648,15 +897,18 @@ onMounted(() => {
       </div>
     </div>
 
-    <div
-      v-if="explainVisible"
-      class="portal-drawer-overlay"
-      data-testid="calc-proc-overlay"
-      @click.self="explainVisible = false"
-    >
-      <aside class="portal-drawer" data-testid="calc-proc-drawer">
-        <div class="portal-drawer__header">
-          <h3>CALC_PROC 计算过程：{{ explainPortId }} / {{ explainIndId }}</h3>
+    <div v-if="explainVisible" data-testid="calc-proc-drawer">
+      <DetailDrawer
+        :model-value="explainVisible"
+        title="CALC_PROC 计算公式"
+        :entity-id="`${explainPortId} / ${explainIndId}`"
+        subtitle="公式与代入数值逐步拆解（等宽代码高亮）"
+        status="可解释"
+        status-type="primary"
+        :width="780"
+        @update:model-value="explainVisible = $event"
+      >
+        <template #header-extra>
           <button
             type="button"
             class="portal-button portal-button--ghost portal-button--small"
@@ -665,34 +917,58 @@ onMounted(() => {
           >
             关闭
           </button>
+        </template>
+        <div v-if="explainError" class="portal-alert portal-alert--error" data-testid="calc-proc-error">
+          {{ explainError }}
         </div>
-        <div class="portal-drawer__body">
-          <div v-if="explainError" class="portal-alert portal-alert--error" data-testid="calc-proc-error">
-            {{ explainError }}
-          </div>
-          <div v-if="explainLoading" class="portal-muted" data-testid="calc-proc-loading">
-            加载计算过程…
-          </div>
-          <template v-else>
-            <div class="st-calc-proc" data-testid="calc-proc-content">
-              {{ explainData?.calcProc || '暂无计算过程' }}
-            </div>
-            <div class="st-explain-list" data-testid="calc-proc-items">
-              <article
-                v-for="(item, index) in explainData?.items ?? []"
-                :key="`${item.level ?? ''}-${item.indId ?? ''}-${index}`"
-                class="st-explain-item"
-              >
-                <div class="st-explain-item__header">
-                  <strong>{{ item.level ?? '-' }} · {{ item.indId ?? '-' }}</strong>
-                  <span>{{ formatDecimal(item.indValue, 6) }}</span>
-                </div>
-                <div class="st-explain-item__proc">{{ item.calcProc || '-' }}</div>
-              </article>
-            </div>
-          </template>
+        <div v-if="explainLoading" class="portal-muted" data-testid="calc-proc-loading">
+          加载计算过程…
         </div>
-      </aside>
+        <template v-else>
+          <section class="st-calc-section" data-testid="calc-proc-content">
+            <h4 class="st-calc-section__title">公式原文</h4>
+            <pre class="st-calc-proc st-calc-proc--formula">{{ explainData?.calcProc || '暂无计算过程' }}</pre>
+            <ol v-if="calcProcSteps.length > 0" class="st-calc-steps" data-testid="calc-proc-steps">
+              <li v-for="(step, index) in calcProcSteps" :key="`step-${index}`" class="st-calc-step">
+                <span class="st-calc-step__index fin-tabular-nums">{{ index + 1 }}</span>
+                <code class="st-calc-step__code">
+                  <span
+                    v-for="(token, tokenIndex) in tokenizeStep(step)"
+                    :key="`token-${index}-${tokenIndex}`"
+                    :class="{ 'st-calc-token--accent': token.accent }"
+                  >{{ token.text }}</span>
+                </code>
+              </li>
+            </ol>
+          </section>
+          <div class="st-explain-list" data-testid="calc-proc-items">
+            <article
+              v-for="(item, index) in explainData?.items ?? []"
+              :key="`${item.level ?? ''}-${item.indId ?? ''}-${index}`"
+              class="st-explain-item"
+            >
+              <div class="st-explain-item__header">
+                <strong>{{ item.level ?? '-' }} · {{ item.indId ?? '-' }}</strong>
+                <span class="fin-tabular-nums">{{ formatDecimal(item.indValue, 6) }}</span>
+              </div>
+              <div class="st-explain-item__proc">
+                <code
+                  v-for="(step, stepIndex) in splitCalcSteps(item.calcProc ?? '')"
+                  :key="`item-${index}-step-${stepIndex}`"
+                  class="st-explain-item__step"
+                >
+                  <span
+                    v-for="(token, tokenIndex) in tokenizeStep(step)"
+                    :key="`item-${index}-token-${stepIndex}-${tokenIndex}`"
+                    :class="{ 'st-calc-token--accent': token.accent }"
+                  >{{ token.text }}</span>
+                </code>
+                <span v-if="!item.calcProc" class="portal-muted">-</span>
+              </div>
+            </article>
+          </div>
+        </template>
+      </DetailDrawer>
     </div>
   </section>
 </template>
@@ -864,11 +1140,173 @@ onMounted(() => {
   font-size: 12px;
 }
 
+.st-summary-kpi {
+  margin-bottom: 2px;
+}
+
+.st-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.st-tier-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--fin-border);
+  border-left: 3px solid var(--fin-primary);
+  border-radius: var(--fin-radius);
+  background: var(--fin-surface);
+}
+
+.st-tier-card--warning {
+  border-left-color: var(--fin-warning);
+}
+
+.st-tier-card--danger {
+  border-left-color: var(--fin-danger);
+}
+
+.st-tier-card--empty {
+  opacity: 0.72;
+}
+
+.st-tier-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.st-tier-card__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.st-tier-card__count {
+  color: var(--fin-text-secondary);
+  font-size: 11px;
+}
+
+.st-tier-card__metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.st-tier-card__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.st-tier-card__metric-label {
+  color: var(--fin-text-secondary);
+  font-size: 11px;
+}
+
+.st-tier-card__metric-value {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.st-calc-section {
+  padding: 10px 12px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius);
+  background: var(--fin-surface);
+}
+
+.st-calc-section__title {
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--fin-border);
+  color: var(--fin-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.st-calc-proc--formula {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius-sm);
+  background: var(--fin-bg);
+  color: var(--fin-text);
+  font-family: var(--fin-font-mono);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.st-calc-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.st-calc-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius-sm);
+  background: var(--fin-surface-muted);
+}
+
+.st-calc-step__index {
+  flex: 0 0 20px;
+  display: inline-grid;
+  place-items: center;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--fin-primary-soft);
+  color: var(--fin-primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.st-calc-step__code {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--fin-font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.st-calc-token--accent {
+  color: var(--fin-primary);
+  font-weight: 700;
+}
+
+.st-explain-item__step {
+  display: block;
+  padding: 4px 6px;
+  border-left: 2px solid var(--fin-border-strong);
+  font-family: var(--fin-font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .st-explain-item__proc {
   margin-top: 4px;
   color: var(--fin-text-secondary);
   font-size: 12px;
-  white-space: pre-wrap;
-  word-break: break-word;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 </style>

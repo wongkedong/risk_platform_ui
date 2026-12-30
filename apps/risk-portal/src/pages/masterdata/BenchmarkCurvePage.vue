@@ -85,26 +85,55 @@ const chartOption = computed<FinanceChartOption>(() => {
   const sorted = [...quotes.value]
     .filter((item) => item.validDate)
     .sort((a, b) => String(a.validDate).localeCompare(String(b.validDate)));
+  const formatTooltip = (params: unknown): string => {
+    const list = Array.isArray(params) ? params : [params];
+    const first = (list[0] ?? {}) as Record<string, unknown>;
+    const index = Number(first.dataIndex ?? 0);
+    const quote = sorted[index];
+    const rawYield = quote?.yield ?? first.value;
+    const yieldNum = Number(rawYield);
+    const yieldText = Number.isFinite(yieldNum) ? yieldNum.toFixed(4) : String(rawYield ?? '-');
+    const lines = [
+      `<div style="font-weight:600;margin-bottom:4px">${String(quote?.validDate ?? first.name ?? '-')}</div>`,
+      `<div>关键期限(月)：<strong>${quote?.kPoint ?? '-'}</strong></div>`,
+      `<div>收益率：<strong>${yieldText}%</strong></div>`,
+    ];
+    return lines.join('');
+  };
   return {
     title: {
       text: selectedCurveId.value ? `收益率曲线预览 · ${selectedCurveId.value}` : '收益率曲线预览',
       left: 'center',
       textStyle: { fontSize: 13 },
     },
-    tooltip: { trigger: 'axis' },
-    grid: { left: 48, right: 24, top: 48, bottom: 40 },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross' },
+      formatter: formatTooltip,
+    },
+    grid: { left: 56, right: 24, top: 48, bottom: 40 },
     xAxis: {
       type: 'category',
       data: sorted.map((item) => String(item.validDate ?? '')),
       name: '日期',
+      axisPointer: { label: { show: true } },
     },
-    yAxis: { type: 'value', name: '收益率', scale: true },
+    yAxis: {
+      type: 'value',
+      name: '收益率(%)',
+      scale: true,
+      axisLabel: { formatter: '{value}%' },
+    },
     series: [
       {
         name: '收益率',
         type: 'line',
         smooth: true,
         showSymbol: true,
+        symbolSize: 6,
+        emphasis: { focus: 'series' },
+        lineStyle: { width: 2 },
+        areaStyle: { opacity: 0.08 },
         data: sorted.map((item) => {
           const num = Number(item.yield);
           return Number.isFinite(num) ? num : null;
@@ -524,7 +553,7 @@ onMounted(() => {
 
 .md-curve-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 12px;
   align-items: start;
 }

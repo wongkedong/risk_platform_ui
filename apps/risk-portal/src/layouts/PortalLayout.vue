@@ -17,6 +17,16 @@ const route = useRoute();
 const router = useRouter();
 const { isDark, toggleTheme } = useTheme();
 
+const sidebarCollapsed = ref(false);
+const platformSpec = computed<'lite' | 'full'>(() => {
+  const raw = String(import.meta.env.VITE_PLATFORM_SPEC ?? '').trim().toLowerCase();
+  return raw === 'full' ? 'full' : 'lite';
+});
+
+function toggleSidebar(): void {
+  sidebarCollapsed.value = !sidebarCollapsed.value;
+}
+
 const user = computed(() => authStore.user.value);
 const roles = computed(() => authStore.roles.value);
 const roleText = computed(() =>
@@ -179,21 +189,26 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="portal-shell" data-testid="portal-layout">
+  <div
+    class="portal-shell"
+    :class="{ 'portal-shell--collapsed': sidebarCollapsed }"
+    data-testid="portal-layout"
+  >
     <aside class="portal-sidebar">
       <div class="portal-sidebar__brand">
         <span class="portal-sidebar__mark">风</span>
-        <span>风控数据平台</span>
+        <span class="portal-sidebar__brand-text">风控数据平台</span>
       </div>
       <nav class="portal-sidebar__nav">
         <RouterLink
           class="portal-menu-link"
           :class="{ 'portal-menu-link--active': route.path === '/home' }"
           to="/home"
+          title="工作台"
           data-testid="menu-home"
         >
-          <span>⌂</span>
-          <span>工作台</span>
+          <span class="portal-menu-link__icon">⌂</span>
+          <span class="portal-menu-link__text">工作台</span>
         </RouterLink>
 
         <div
@@ -202,9 +217,9 @@ onMounted(() => {
           class="portal-menu-group"
           :data-testid="`menu-group-${group.key}`"
         >
-          <div class="portal-menu-group__title">
-            <span>{{ group.icon }}</span>
-            <span>{{ group.title }}</span>
+          <div class="portal-menu-group__title" :title="group.title">
+            <span class="portal-menu-group__icon">{{ group.icon }}</span>
+            <span class="portal-menu-group__text">{{ group.title }}</span>
           </div>
           <RouterLink
             v-for="leaf in group.children"
@@ -212,10 +227,11 @@ onMounted(() => {
             class="portal-menu-link"
             :class="{ 'portal-menu-link--active': route.path === leaf.path }"
             :to="leaf.path"
+            :title="leaf.title"
             :data-testid="`menu-item-${leaf.path}`"
           >
-            <span>•</span>
-            <span>{{ leaf.title }}</span>
+            <span class="portal-menu-link__icon">•</span>
+            <span class="portal-menu-link__text">{{ leaf.title }}</span>
           </RouterLink>
         </div>
       </nav>
@@ -223,11 +239,30 @@ onMounted(() => {
 
     <div class="portal-main">
       <header class="portal-topbar">
-        <span class="portal-pill">{{ currentTitle }}</span>
+        <button
+          class="portal-button portal-button--small portal-button--ghost portal-topbar__collapse"
+          type="button"
+          :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+          data-testid="toggle-sidebar"
+          @click="toggleSidebar"
+        >
+          {{ sidebarCollapsed ? '»' : '«' }}
+        </button>
+        <span class="portal-pill portal-pill--page">{{ currentTitle }}</span>
         <div class="portal-topbar__spacer"></div>
 
         <span class="portal-pill" data-testid="biz-date-pill">
-          平台日：{{ bizDate?.bizDate || (bizDateLoading ? '加载中…' : '--') }}
+          <span class="portal-pill__label">平台日</span>
+          <span class="fin-tabular-nums">
+            {{ bizDate?.bizDate || (bizDateLoading ? '加载中…' : '--') }}
+          </span>
+        </span>
+        <span
+          class="portal-pill portal-pill--spec"
+          :class="`portal-pill--spec-${platformSpec}`"
+          data-testid="spec-badge"
+        >
+          {{ platformSpec }}
         </span>
         <button
           v-if="canAdvanceBizDate"
@@ -429,3 +464,78 @@ onMounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.portal-shell--collapsed {
+  grid-template-columns: 54px 1fr;
+}
+
+.portal-shell--collapsed .portal-sidebar__brand {
+  justify-content: center;
+  padding: 0;
+}
+
+.portal-shell--collapsed .portal-sidebar__brand-text,
+.portal-shell--collapsed .portal-menu-link__text,
+.portal-shell--collapsed .portal-menu-group__text {
+  display: none;
+}
+
+.portal-shell--collapsed .portal-menu-link {
+  justify-content: center;
+  padding: 7px 0;
+}
+
+.portal-shell--collapsed .portal-menu-group__title {
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.portal-topbar__collapse {
+  width: 26px;
+  padding: 0;
+  color: var(--fin-text-secondary);
+}
+
+.portal-pill--page {
+  font-weight: 600;
+}
+
+.portal-pill__label {
+  color: var(--fin-text-secondary);
+}
+
+.portal-pill--spec {
+  font-family: var(--fin-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.portal-pill--spec-lite {
+  border-color: color-mix(in srgb, var(--fin-primary) 35%, transparent);
+  background: var(--fin-primary-soft);
+  color: var(--fin-primary);
+}
+
+.portal-pill--spec-full {
+  border-color: color-mix(in srgb, var(--fin-success) 35%, transparent);
+  background: color-mix(in srgb, var(--fin-success) 10%, transparent);
+  color: var(--fin-success);
+}
+
+.portal-menu-link__icon,
+.portal-menu-group__icon {
+  flex-shrink: 0;
+  width: 14px;
+  text-align: center;
+}
+
+.portal-menu-link__text,
+.portal-menu-group__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

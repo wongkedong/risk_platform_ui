@@ -32,6 +32,7 @@ const props = withDefaults(
     loading?: boolean;
     emptyText?: string;
     stripe?: boolean;
+    showColumnSettings?: boolean;
     preferenceLoader?: () =>
       | TablePreference
       | Promise<TablePreference | null | undefined>
@@ -42,12 +43,13 @@ const props = withDefaults(
   {
     rowKey: 'id',
     height: 480,
-    rowHeight: 36,
-    headerHeight: 38,
+    rowHeight: 34,
+    headerHeight: 36,
     overscan: 4,
     summaryLabel: '合计',
     emptyText: '暂无数据',
     stripe: true,
+    showColumnSettings: true,
   },
 );
 
@@ -72,6 +74,100 @@ function computeInitialVisibility(): VisibilityState {
 const sorting = ref<SortingState>(props.sorting ? props.sorting.map((item) => ({ ...item })) : []);
 const visibility = ref<VisibilityState>(computeInitialVisibility());
 const scrollRef = ref<HTMLElement | null>(null);
+const settingsOpen = ref(false);
+
+const numericColumnKeys = computed<Set<string>>(() => {
+  const keys = new Set<string>();
+  for (const column of props.columns) {
+    if (column.numeric === true) {
+      keys.add(column.key);
+      continue;
+    }
+    if (column.numeric === false) {
+      continue;
+    }
+    if (column.align === 'right') {
+      keys.add(column.key);
+      continue;
+    }
+    if (column.align === 'left' || column.align === 'center') {
+      continue;
+    }
+    let sampled = 0;
+    let numeric = 0;
+    for (let index = 0; index < props.data.length && sampled < 20; index += 1) {
+      const raw = (props.data[index] as Record<string, unknown>)[column.key];
+      if (raw === null || raw === undefined || raw === '') {
+        continue;
+      }
+      sampled += 1;
+      if (typeof raw === 'number' && Number.isFinite(raw)) {
+        numeric += 1;
+      } else if (
+        typeof raw === 'string' &&
+        /^-?\d+(?:\.\d+)?%?$/.test(raw.trim()) &&
+        Number.isFinite(Number(raw.replace('%', '')))
+      ) {
+        numeric += 1;
+      }
+    }
+    if (sampled > 0 && numeric === sampled) {
+      keys.add(column.key);
+    }
+  }
+  return keys;
+});
+
+function isNumericColumn(column: FinanceTableColumn<any> | undefined): boolean {
+  return column ? numericColumnKeys.value.has(column.key) : false;
+}
+
+function resolvedAlign(column: FinanceTableColumn<any> | undefined): 'left' | 'center' | 'right' {
+  if (column?.align) {
+    return column.align;
+  }
+  return isNumericColumn(column) ? 'right' : 'left';
+}
+
+function isTabularColumn(column: FinanceTableColumn<any> | undefined): boolean {
+  return isNumericColumn(column) || column?.align === 'right';
+}
+
+const skeletonRowCount = computed(() =>
+  Math.min(12, Math.max(3, Math.ceil((props.height - props.headerHeight) / props.rowHeight))),
+);
+
+function skeletonBarWidth(column: FinanceTableColumn<any>, rowIndex: number): string {
+  const seed = column.key.length * 7 + rowIndex * 13 + column.title.length * 5;
+  return `${50 + (seed % 36)}%`;
+}
+
+function toggleSettings(): void {
+  settingsOpen.value = !settingsOpen.value;
+}
+
+function closeSettings(): void {
+  settingsOpen.value = false;
+}
+
+function isColumnVisible(column: FinanceTableColumn<any>): boolean {
+  return visibility.value[column.key] !== false;
+}
+
+function onColumnVisibilityInput(columnKey: string, event: Event): void {
+  const target = event.target as HTMLInputElement | null;
+  toggleColumn(columnKey, target?.checked ?? !isColumnVisibleByKey(columnKey));
+}
+
+function isColumnVisibleByKey(columnKey: string): boolean {
+  return visibility.value[columnKey] !== false;
+}
+
+function sortFromSettings(columnKey: string, desc: boolean): void {
+  const next: SortingState = [{ id: columnKey, desc }];
+  applySorting(next);
+  emit('sort-change', next);
+}
 
 watch(
   () => props.sorting,
@@ -183,14 +279,15 @@ function baseCellStyle(
     return {};
   }
   const width = columnWidth(column);
+  const align = resolvedAlign(column);
   return {
     width: `${width}px`,
     minWidth: `${width}px`,
     maxWidth: `${width}px`,
     flex: `0 0 ${width}px`,
     justifyContent:
-      column.align === 'right' ? 'flex-end' : column.align === 'center' ? 'center' : 'flex-start',
-    textAlign: column.align ?? 'left',
+      align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start',
+    textAlign: align,
   };
 }
 
@@ -511,6 +608,71 @@ defineExpose({
     >
       <slot name="toolbar" :rows="rows" :table="table" :preference="currentPreference()" />
     </div>
+    <div v-if="showColumnSettings" class="fin-table__config-bar">
+      <button
+        type="button"
+        class="fin-table__config-button"
+        data-testid="column-settings-toggle"
+        :aria-expanded="settingsOpen ? 'true' : 'false'"
+        @click="toggleSettings"
+      >
+        列显隐与排序
+      </button>
+      <div
+        v-if="settingsOpen"
+        class="fin-table__settings"
+        data-testid="column-settings-panel"
+        @click.stop
+      >
+        <div class="fin-table__settings-head">
+          <span>列显隐与排序</span>
+          <button
+            type="button"
+            class="fin-table__settings-close"
+            aria-label="关闭列设置"
+            @click="closeSettings"
+          >
+            ×
+          </button>
+        </div>
+        <div class="fin-table__settings-body">
+          <div
+            v-for="column in columns"
+            :key="column.key"
+            class="fin-table__settings-row"
+            :data-settings-column="column.key"
+          >
+            <label class="fin-table__settings-check">
+              <input
+                type="checkbox"
+                :checked="isColumnVisible(column)"
+                :data-testid="`column-visible-${column.key}`"
+                @change="onColumnVisibilityInput(column.key, $event)"
+              />
+              <span>{{ column.title }}</span>
+            </label>
+            <div v-if="column.sortable !== false" class="fin-table__settings-sort">
+              <button
+                type="button"
+                :class="{ 'is-active': sortState(column.key) === 'asc' }"
+                :data-testid="`column-sort-asc-${column.key}`"
+                @click="sortFromSettings(column.key, false)"
+              >
+                升序
+              </button>
+              <button
+                type="button"
+                :class="{ 'is-active': sortState(column.key) === 'desc' }"
+                :data-testid="`column-sort-desc-${column.key}`"
+                @click="sortFromSettings(column.key, true)"
+              >
+                降序
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
     <div
       ref="scrollRef"
       class="fin-table__scroll"
@@ -533,6 +695,8 @@ defineExpose({
               'fin-table__cell--sticky': Boolean(
                 getFinanceColumn(header.id) && stickyOffsets[header.id],
               ),
+              'fin-table__cell--numeric': isNumericColumn(getFinanceColumn(header.id)),
+              'fin-tabular-nums': isTabularColumn(getFinanceColumn(header.id)),
             }"
             role="columnheader"
             :data-column-key="header.id"
@@ -557,50 +721,91 @@ defineExpose({
         </div>
 
         <div class="fin-table__body" role="rowgroup" :style="{ width: `${Math.max(totalWidth, 1)}px` }">
-          <div v-if="rows.length === 0" class="fin-table__empty" :style="{ height: `${height - headerHeight}px` }">
-            {{ emptyText }}
-          </div>
-          <div v-else :style="{ height: `${paddingTop}px` }" aria-hidden="true" />
           <div
-            v-for="virtualRow in virtualRows"
-            :key="rows[virtualRow.index].id"
-            class="fin-table__row"
-            :class="{ 'fin-table__row--stripe': stripe && virtualRow.index % 2 === 1 }"
-            role="row"
-            :data-row-index="virtualRow.index"
-            :style="{
-              height: `${rowHeight}px`,
-              width: `${Math.max(totalWidth, 1)}px`,
-            }"
-            @click="emit('row-click', rows[virtualRow.index].original, virtualRow.index)"
+            v-if="loading"
+            class="fin-table__skeleton"
+            data-testid="fin-table-skeleton"
+            :style="{ minHeight: `${Math.max(height - headerHeight, 0)}px` }"
           >
             <div
-              v-for="cell in rows[virtualRow.index].getVisibleCells()"
-              :key="cell.id"
-              class="fin-table__cell"
-              :class="{ 'fin-table__cell--sticky': Boolean(stickyOffsets[cell.column.id]) }"
-              role="cell"
-              :data-column-key="cell.column.id"
-              :style="bodyCellStyle(getFinanceColumn(cell.column.id))"
+              v-for="rowIndex in skeletonRowCount"
+              :key="rowIndex"
+              class="fin-table__skeleton-row"
+              :style="{ height: `${rowHeight}px` }"
             >
-              <slot
-                :name="`cell-${cell.column.id}`"
-                :row="rows[virtualRow.index].original"
-                :value="cell.getValue()"
-                :index="virtualRow.index"
-                :cell="cell"
+              <div
+                v-for="column in visibleColumns"
+                :key="column.key"
+                class="fin-table__skeleton-cell"
+                :style="{
+                  width: `${columnWidth(column)}px`,
+                  minWidth: `${columnWidth(column)}px`,
+                  flex: `0 0 ${columnWidth(column)}px`,
+                }"
               >
-                <span class="fin-table__text">
-                  {{ formatCellValue(rows[virtualRow.index], cell) }}
-                </span>
-              </slot>
+                <span
+                  class="fin-table__skeleton-bar"
+                  :style="{ width: skeletonBarWidth(column, rowIndex) }"
+                />
+              </div>
             </div>
           </div>
           <div
-            v-if="rows.length > 0"
-            :style="{ height: `${paddingBottom}px` }"
-            aria-hidden="true"
-          />
+            v-else-if="rows.length === 0"
+            class="fin-table__empty"
+            data-testid="fin-table-empty"
+            :style="{ height: `${Math.max(height - headerHeight, 0)}px` }"
+          >
+            <span class="fin-table__empty-icon" aria-hidden="true">◔</span>
+            <span>{{ emptyText }}</span>
+          </div>
+          <template v-else>
+            <div :style="{ height: `${paddingTop}px` }" aria-hidden="true" />
+            <div
+              v-for="virtualRow in virtualRows"
+              :key="rows[virtualRow.index].id"
+              class="fin-table__row"
+              :class="{ 'fin-table__row--stripe': stripe && virtualRow.index % 2 === 1 }"
+              role="row"
+              :data-row-index="virtualRow.index"
+              :style="{
+                height: `${rowHeight}px`,
+                width: `${Math.max(totalWidth, 1)}px`,
+              }"
+              @click="emit('row-click', rows[virtualRow.index].original, virtualRow.index)"
+            >
+              <div
+                v-for="cell in rows[virtualRow.index].getVisibleCells()"
+                :key="cell.id"
+                class="fin-table__cell"
+                :class="{
+                  'fin-table__cell--sticky': Boolean(stickyOffsets[cell.column.id]),
+                  'fin-table__cell--numeric': isNumericColumn(getFinanceColumn(cell.column.id)),
+                  'fin-tabular-nums': isTabularColumn(getFinanceColumn(cell.column.id)),
+                }"
+                role="cell"
+                :data-column-key="cell.column.id"
+                :style="bodyCellStyle(getFinanceColumn(cell.column.id))"
+              >
+                <slot
+                  :name="`cell-${cell.column.id}`"
+                  :row="rows[virtualRow.index].original"
+                  :value="cell.getValue()"
+                  :index="virtualRow.index"
+                  :cell="cell"
+                >
+                  <span class="fin-table__text">
+                    {{ formatCellValue(rows[virtualRow.index], cell) }}
+                  </span>
+                </slot>
+              </div>
+            </div>
+            <div
+              v-if="rows.length > 0"
+              :style="{ height: `${paddingBottom}px` }"
+              aria-hidden="true"
+            />
+          </template>
         </div>
 
         <div
@@ -618,7 +823,11 @@ defineExpose({
               v-for="cell in footerCells"
               :key="cell.key"
               class="fin-table__cell fin-table__cell--footer"
-              :class="{ 'fin-table__cell--sticky': Boolean(stickyOffsets[cell.key]) }"
+              :class="{
+                'fin-table__cell--sticky': Boolean(stickyOffsets[cell.key]),
+                'fin-table__cell--numeric': isNumericColumn(cell.column),
+                'fin-tabular-nums': isTabularColumn(cell.column),
+              }"
               role="cell"
               :data-column-key="cell.key"
               :style="footerCellStyle(cell.column)"
@@ -641,7 +850,7 @@ defineExpose({
   border-radius: var(--fin-radius);
   background: var(--fin-surface);
   color: var(--fin-text);
-  overflow: hidden;
+  overflow: visible;
   font-variant-numeric: tabular-nums;
 }
 
@@ -649,6 +858,125 @@ defineExpose({
   position: relative;
   overflow: auto;
   width: 100%;
+  border-radius: 0 0 var(--fin-radius) var(--fin-radius);
+}
+
+.fin-table__config-bar {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 8px;
+  background: var(--fin-surface-muted);
+  border-bottom: 1px solid var(--fin-border);
+}
+
+.fin-table__config-button {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--fin-border-strong);
+  border-radius: var(--fin-radius-sm);
+  background: var(--fin-surface);
+  color: var(--fin-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.fin-table__config-button:hover {
+  border-color: var(--fin-primary);
+  color: var(--fin-primary);
+}
+
+.fin-table__settings {
+  position: absolute;
+  top: 100%;
+  right: 8px;
+  z-index: 30;
+  width: 260px;
+  max-height: 300px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius);
+  background: var(--fin-surface);
+  box-shadow: var(--fin-shadow-md);
+}
+
+.fin-table__settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--fin-border);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.fin-table__settings-close {
+  border: 0;
+  background: transparent;
+  color: var(--fin-text-secondary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fin-table__settings-body {
+  overflow: auto;
+  padding: 4px 0;
+}
+
+.fin-table__settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.fin-table__settings-row:hover {
+  background: var(--fin-table-row-hover);
+}
+
+.fin-table__settings-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.fin-table__settings-check span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fin-table__settings-sort {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.fin-table__settings-sort button {
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius-sm);
+  background: var(--fin-surface);
+  color: var(--fin-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.fin-table__settings-sort button.is-active {
+  border-color: var(--fin-primary);
+  color: var(--fin-primary);
+  background: var(--fin-primary-soft);
 }
 
 .fin-table__canvas {
@@ -717,9 +1045,66 @@ defineExpose({
 
 .fin-table__empty {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   color: var(--fin-text-disabled);
+  font-size: 12px;
+}
+
+.fin-table__empty-icon {
+  font-size: 22px;
+  line-height: 1;
+  opacity: 0.6;
+}
+
+.fin-table__cell--numeric {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+.fin-table__skeleton {
+  display: flex;
+  flex-direction: column;
+}
+
+.fin-table__skeleton-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.fin-table__skeleton-cell {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--fin-border);
+  border-right: 1px solid var(--fin-border);
+}
+
+.fin-table__skeleton-bar {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--fin-surface-muted) 25%,
+    var(--fin-border) 50%,
+    var(--fin-surface-muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: fin-table-shimmer 1.4s ease infinite;
+}
+
+@keyframes fin-table-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 .fin-table__footer-wrap {

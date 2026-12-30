@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import {
+  DetailDrawer,
   FinanceChart,
   FinanceTable,
+  KpiMetricStrip,
   QueryFilterBar,
+  StatusTag,
   useDict,
   useTablePreference,
   useTheme,
   type FinanceChartOption,
   type FinanceTableColumn,
+  type KpiMetricItem,
+  type StatusTagType,
 } from '@risk-platform/shared-ui';
 import {
   describeError,
@@ -55,36 +60,140 @@ function numberValue(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-const statCards = computed(() => [
+const alertStatusByKpi: Record<string, string> = {
+  warning: 'WARN',
+  approval: 'APPROVE',
+  violation: 'FOUL',
+};
+
+const activeKpiKey = computed<string | null>(() => {
+  const current = status.value.trim();
+  if (!current) {
+    return null;
+  }
+  const matched = Object.entries(alertStatusByKpi).find(([, value]) => value === current);
+  return matched ? matched[0] : null;
+});
+
+const kpiItems = computed<KpiMetricItem[]>(() => [
   {
     key: 'total',
-    label: '监控点总数',
+    title: '监控点总数',
     value: numberValue(summary.value.totalCount),
+    unit: '个',
+    hint: '点击查看全部',
     tone: 'primary',
-    testid: 'monitoring-card-total',
   },
   {
     key: 'warning',
-    label: '预警数量',
+    title: '预警数量',
     value: numberValue(summary.value.warningCount ?? summary.value.warnCount),
+    unit: '条',
+    hint: '点击筛选预警',
     tone: 'warning',
-    testid: 'monitoring-card-warning',
   },
   {
     key: 'approval',
-    label: '审批数量',
+    title: '审批数量',
     value: numberValue(summary.value.approvalCount ?? summary.value.approveCount),
-    tone: 'info',
-    testid: 'monitoring-card-approval',
+    unit: '条',
+    hint: '点击筛选审批',
+    tone: 'primary',
   },
   {
     key: 'violation',
-    label: '违规数量',
+    title: '违规数量',
     value: numberValue(summary.value.violationCount ?? summary.value.foulCount),
-    tone: 'danger',
-    testid: 'monitoring-card-violation',
+    unit: '条',
+    hint: '点击筛选违规',
+    tone: 'up',
   },
 ]);
+
+const distributionOption = computed<FinanceChartOption>(() => ({
+  tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+  grid: { left: 44, right: 16, top: 28, bottom: 28 },
+  xAxis: {
+    type: 'category',
+    data: ['正常', '预警', '审批', '违规'],
+  },
+  yAxis: { type: 'value', minInterval: 1 },
+  series: [
+    {
+      name: '监控点分布',
+      type: 'bar',
+      barMaxWidth: 36,
+      cursor: 'pointer',
+      data: [
+        {
+          value: numberValue(summary.value.normalCount),
+          itemStyle: { color: '#12805c' },
+        },
+        {
+          value: numberValue(summary.value.warningCount ?? summary.value.warnCount),
+          itemStyle: { color: '#d97706' },
+        },
+        {
+          value: numberValue(summary.value.approvalCount ?? summary.value.approveCount),
+          itemStyle: { color: '#1f5eff' },
+        },
+        {
+          value: numberValue(summary.value.violationCount ?? summary.value.foulCount),
+          itemStyle: { color: '#d93025' },
+        },
+      ],
+    },
+  ],
+}));
+
+const DISTRIBUTION_STATUS: Record<string, string> = {
+  正常: 'NORMAL',
+  预警: 'WARN',
+  审批: 'APPROVE',
+  违规: 'FOUL',
+};
+
+function applyStatusFilter(nextStatus: string): void {
+  status.value = nextStatus;
+  page.value = 1;
+  void loadResults();
+}
+
+function onKpiActiveKeyChange(key: string): void {
+  if (!key || key === 'total') {
+    applyStatusFilter('');
+    return;
+  }
+  applyStatusFilter(alertStatusByKpi[key] ?? '');
+}
+
+function onDistributionReady(instance: unknown): void {
+  const chart = instance as {
+    on?: (event: string, handler: (params: { name?: string }) => void) => void;
+  };
+  chart.on?.('click', (params) => {
+    const next = DISTRIBUTION_STATUS[params.name ?? ''];
+    if (next) {
+      applyStatusFilter(next);
+    }
+  });
+}
+
+function supervisionStatusType(value: unknown): StatusTagType {
+  switch (String(value ?? '').toUpperCase()) {
+    case 'NORMAL':
+      return 'success';
+    case 'WARN':
+      return 'warning';
+    case 'APPROVE':
+      return 'primary';
+    case 'FOUL':
+    case 'VIOLATION':
+      return 'danger';
+    default:
+      return 'info';
+  }
+}
 
 const trendOption = computed<FinanceChartOption>(() => ({
   tooltip: { trigger: 'axis' },
@@ -344,22 +453,23 @@ onMounted(() => {
       </label>
     </QueryFilterBar>
 
-    <div class="mon-stat-grid">
-      <article
-        v-for="card in statCards"
-        :key="card.key"
-        class="mon-stat-card"
-        :class="`mon-stat-card--${card.tone}`"
-        :data-testid="card.testid"
-      >
-        <span class="mon-stat-card__label">{{ card.label }}</span>
-        <strong class="mon-stat-card__value">{{ card.value }}</strong>
-      </article>
-    </div>
+    <KpiMetricStrip
+      class="mon-kpi"
+      :items="kpiItems"
+      :active-key="activeKpiKey"
+      :loading="loading"
+      @update:active-key="onKpiActiveKeyChange"
+    />
 
-    <div class="mon-chart-card" data-testid="monitoring-trend-chart">
-      <div class="mon-card-title">预警/违规趋势</div>
-      <FinanceChart :option="trendOption" :height="280" />
+    <div class="mon-chart-grid">
+      <div class="mon-chart-card" data-testid="monitoring-trend-chart">
+        <div class="mon-card-title">预警/违规趋势</div>
+        <FinanceChart :option="trendOption" :height="260" />
+      </div>
+      <div class="mon-chart-card mon-chart-card--distribution" data-testid="monitoring-distribution-chart">
+        <div class="mon-card-title">监控状态分布（点击柱形联动筛选）</div>
+        <FinanceChart :option="distributionOption" :height="260" @ready="onDistributionReady" />
+      </div>
     </div>
 
     <div v-if="loadError" class="portal-alert portal-alert--error" data-testid="monitoring-load-error">
@@ -376,6 +486,13 @@ onMounted(() => {
       :preference-loader="tablePreference.preferenceLoader"
       :preference-saver="tablePreference.preferenceSaver"
     >
+      <template #cell-supStat="{ row }">
+        <StatusTag
+          :value="row.supStat"
+          :type="supervisionStatusType(row.supStat)"
+          :label="String(row.supStat ?? '-')"
+        />
+      </template>
       <template #cell-actions="{ row }">
         <button
           type="button"
@@ -412,15 +529,16 @@ onMounted(() => {
       </div>
     </div>
 
-    <div
-      v-if="drillVisible"
-      class="portal-drawer-overlay"
-      data-testid="monitoring-drilldown-overlay"
-      @click.self="drillVisible = false"
-    >
-      <aside class="portal-drawer" data-testid="monitoring-drilldown-drawer">
-        <div class="portal-drawer__header">
-          <h3>穿透下钻明细：{{ drillTitle }}</h3>
+    <div v-if="drillVisible" data-testid="monitoring-drilldown-drawer">
+      <DetailDrawer
+        :model-value="drillVisible"
+        title="穿透下钻明细"
+        :entity-id="drillTitle"
+        :width="820"
+        :loading="drillLoading"
+        @update:model-value="drillVisible = $event"
+      >
+        <template #header-extra>
           <button
             type="button"
             class="portal-button portal-button--ghost portal-button--small"
@@ -429,27 +547,33 @@ onMounted(() => {
           >
             关闭
           </button>
+        </template>
+        <div
+          v-if="drillError"
+          class="portal-alert portal-alert--error"
+          data-testid="monitoring-drilldown-error"
+        >
+          {{ drillError }}
         </div>
-        <div class="portal-drawer__body">
-          <div
-            v-if="drillError"
-            class="portal-alert portal-alert--error"
-            data-testid="monitoring-drilldown-error"
+        <div data-testid="monitoring-drilldown-table">
+          <FinanceTable
+            :columns="drillColumns"
+            :data="drillRows"
+            row-key="assetCode"
+            table-id="monitoring-drilldown"
+            :loading="drillLoading"
+            :height="360"
           >
-            {{ drillError }}
-          </div>
-          <div data-testid="monitoring-drilldown-table">
-            <FinanceTable
-              :columns="drillColumns"
-              :data="drillRows"
-              row-key="assetCode"
-              table-id="monitoring-drilldown"
-              :loading="drillLoading"
-              :height="360"
-            />
-          </div>
+            <template #cell-supStat="{ row }">
+              <StatusTag
+                :value="row.supStat"
+                :type="supervisionStatusType(row.supStat)"
+                :label="String(row.supStat ?? '-')"
+              />
+            </template>
+          </FinanceTable>
         </div>
-      </aside>
+      </DetailDrawer>
     </div>
   </section>
 </template>
@@ -494,6 +618,23 @@ onMounted(() => {
 
 .mon-filter-input {
   width: 170px;
+}
+
+.mon-kpi {
+  margin-bottom: 2px;
+}
+
+.mon-chart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .mon-chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .mon-stat-grid {

@@ -473,10 +473,11 @@ describe('five core monitoring workspaces (T3B-5-01)', () => {
     await flushPromises();
     await nextTick();
     expect(overview.find('[data-testid="monitoring-overview-page"]').exists()).toBe(true);
-    expect(overview.find('[data-testid="monitoring-card-total"]').text()).toContain('320');
-    expect(overview.find('[data-testid="monitoring-card-warning"]').text()).toContain('12');
-    expect(overview.find('[data-testid="monitoring-card-violation"]').text()).toContain('3');
+    expect(overview.find('[data-testid="kpi-total"]').text()).toContain('320');
+    expect(overview.find('[data-testid="kpi-warning"]').text()).toContain('12');
+    expect(overview.find('[data-testid="kpi-violation"]').text()).toContain('3');
     expect(overview.find('[data-testid="monitoring-trend-chart"]').exists()).toBe(true);
+    expect(overview.find('[data-testid="monitoring-distribution-chart"]').exists()).toBe(true);
     expect(calls.some((call) => call.path === '/api/v1/monitoring/runtime/overview/trend')).toBe(true);
     expect(overview.find('.fin-table').attributes('data-row-count')).toBe('1');
 
@@ -579,7 +580,11 @@ describe('five core monitoring workspaces (T3B-5-01)', () => {
     await flushPromises();
     await nextTick();
     expect(fiveLevelPage.find('[data-testid="fivelevel-workbench-page"]').text()).toContain('国债2401');
-    expect(fiveLevelPage.find('[data-testid="fivelevel-history-section"]').text()).toContain('20261228');
+    await fiveLevelPage.find('[data-testid="open-fivelevel-history-drawer"]').trigger('click');
+    await flushPromises();
+    await nextTick();
+    expect(fiveLevelPage.find('[data-testid="fivelevel-history-drawer"]').text()).toContain('20261228');
+    await fiveLevelPage.find('[data-testid="close-fivelevel-history-drawer"]').trigger('click');
     await fiveLevelPage.find('[data-testid="fivelevel-fundSource"]').setValue('FUND_A');
     await fiveLevelPage.find('[data-testid="query-filter-search"]').trigger('click');
     await flushPromises();

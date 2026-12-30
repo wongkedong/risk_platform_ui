@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import {
+  DetailDrawer,
   FinanceTable,
   QueryFilterBar,
+  StatusTag,
   useDict,
   useTablePreference,
   type FinanceTableColumn,
+  type StatusTagType,
 } from '@risk-platform/shared-ui';
 import {
   addRectificationDetail,
@@ -95,6 +98,37 @@ const logColumns: FinanceTableColumn<MonitorLogRow>[] = [
   { key: 'message', title: '日志内容', width: 280 },
   { key: 'createUser', title: '操作人', width: 110 },
 ];
+
+function logLevelTagType(value: unknown): StatusTagType {
+  switch (String(value ?? '').trim().toUpperCase()) {
+    case 'INFO':
+      return 'success';
+    case 'WARN':
+    case 'WARNING':
+      return 'warning';
+    case 'ERROR':
+      return 'danger';
+    default:
+      return 'info';
+  }
+}
+
+function rectifyStatusLabel(seqNo: string | undefined): string {
+  const row = rectifications.value.find((item) => item.seqNo === seqNo);
+  if (!row) {
+    return '处理中';
+  }
+  const details = selectedRectify.value?.details ?? [];
+  return row.seqNo && details.length > 0 ? `已登记 ${details.length} 项` : '待登记明细';
+}
+
+function rectifyStatusType(seqNo: string | undefined): StatusTagType {
+  const row = rectifications.value.find((item) => item.seqNo === seqNo);
+  if (!row) {
+    return 'info';
+  }
+  return selectedRectify.value?.details?.length ? 'primary' : 'warning';
+}
 
 async function loadRectifications(): Promise<void> {
   rectifyLoading.value = true;
@@ -325,6 +359,13 @@ onMounted(() => {
         :preference-loader="rectifyPreference.preferenceLoader"
         :preference-saver="rectifyPreference.preferenceSaver"
       >
+        <template #cell-inputType="{ row }">
+          <StatusTag
+            :value="row.inputType"
+            :label="row.inputType === 'MANUAL' ? '手工录入' : String(row.inputType ?? '-')"
+            :type="row.inputType === 'MANUAL' ? 'info' : 'primary'"
+          />
+        </template>
         <template #cell-actions="{ row }">
           <button
             type="button"
@@ -456,7 +497,15 @@ onMounted(() => {
         :height="420"
         :preference-loader="logPreference.preferenceLoader"
         :preference-saver="logPreference.preferenceSaver"
-      />
+      >
+        <template #cell-logLvl="{ row }">
+          <StatusTag
+            :value="row.logLvl"
+            :label="String(row.logLvl ?? '-')"
+            :type="logLevelTagType(row.logLvl)"
+          />
+        </template>
+      </FinanceTable>
 
       <div class="mon-pager" data-testid="log-pager">
         <span>共 {{ logTotal }} 条，第 {{ logPage }} 页</span>
@@ -483,15 +532,19 @@ onMounted(() => {
       </div>
     </template>
 
-    <div
-      v-if="detailVisible"
-      class="portal-drawer-overlay"
-      data-testid="rectify-detail-overlay"
-      @click.self="detailVisible = false"
-    >
-      <aside class="portal-drawer portal-drawer--wide" data-testid="rectify-detail-drawer">
-        <div class="portal-drawer__header">
-          <h3>整改明细：{{ selectedRectify?.seqNo }} / {{ selectedRectify?.rectifyName }}</h3>
+    <div v-if="detailVisible" data-testid="rectify-detail-drawer">
+      <DetailDrawer
+        :model-value="detailVisible"
+        title="整改明细"
+        :entity-id="selectedRectify?.seqNo ?? ''"
+        :subtitle="selectedRectify?.rectifyName ?? ''"
+        :status="selectedRectify?.seqNo ?? null"
+        :status-label="rectifyStatusLabel(selectedRectify?.seqNo)"
+        :status-type="rectifyStatusType(selectedRectify?.seqNo)"
+        :width="900"
+        @update:model-value="detailVisible = $event"
+      >
+        <template #header-extra>
           <button
             type="button"
             class="portal-button portal-button--ghost portal-button--small"
@@ -500,87 +553,100 @@ onMounted(() => {
           >
             关闭
           </button>
+        </template>
+        <div
+          v-if="detailError"
+          class="portal-alert portal-alert--error"
+          data-testid="rectify-detail-error"
+        >
+          {{ detailError }}
         </div>
-        <div class="portal-drawer__body">
-          <div
-            v-if="detailError"
-            class="portal-alert portal-alert--error"
-            data-testid="rectify-detail-error"
+        <div data-testid="rectify-detail-table">
+          <FinanceTable
+            :columns="detailColumns"
+            :data="rectifyDetails"
+            row-key="sn"
+            table-id="monitoring-rectify-details"
+            :loading="detailLoading"
+            :height="300"
           >
-            {{ detailError }}
+            <template #cell-isRectify="{ row }">
+              <StatusTag
+                :value="row.isRectify"
+                :label="row.isRectify === 'Y' ? '已整改' : '未整改'"
+                :type="row.isRectify === 'Y' ? 'success' : 'warning'"
+              />
+            </template>
+            <template #cell-issueType="{ row }">
+              <StatusTag
+                :value="row.issueType"
+                :label="row.issueType === 'INDICATOR' ? '指标问题' : String(row.issueType ?? '-')"
+                :type="row.issueType === 'INDICATOR' ? 'primary' : 'info'"
+              />
+            </template>
+          </FinanceTable>
+        </div>
+        <div class="mon-detail-form" data-testid="rectify-detail-form">
+          <h4 class="mon-card-title">新增整改明细</h4>
+          <div class="mon-detail-form__grid">
+            <div class="portal-field">
+              <label>序号</label>
+              <input v-model="detailForm.sn" class="portal-input" data-testid="rectify-detail-sn" />
+            </div>
+            <div class="portal-field">
+              <label>问题类型</label>
+              <input
+                v-model="detailForm.issueType"
+                class="portal-input"
+                data-testid="rectify-detail-issueType"
+              />
+            </div>
+            <div class="portal-field">
+              <label>开始日期</label>
+              <input
+                v-model="detailForm.rectifyStartDate"
+                class="portal-input"
+                type="date"
+                data-testid="rectify-detail-startDate"
+              />
+            </div>
+            <div class="portal-field">
+              <label>结束日期</label>
+              <input
+                v-model="detailForm.rectifyEndDate"
+                class="portal-input"
+                type="date"
+                data-testid="rectify-detail-endDate"
+              />
+            </div>
           </div>
-          <div data-testid="rectify-detail-table">
-            <FinanceTable
-              :columns="detailColumns"
-              :data="rectifyDetails"
-              row-key="sn"
-              table-id="monitoring-rectify-details"
-              :loading="detailLoading"
-              :height="300"
+          <div class="portal-field">
+            <label>问题描述</label>
+            <input
+              v-model="detailForm.issueText"
+              class="portal-input"
+              data-testid="rectify-detail-issueText"
             />
           </div>
-          <div class="mon-detail-form" data-testid="rectify-detail-form">
-            <h4 class="mon-card-title">新增整改明细</h4>
-            <div class="mon-detail-form__grid">
-              <div class="portal-field">
-                <label>序号</label>
-                <input v-model="detailForm.sn" class="portal-input" data-testid="rectify-detail-sn" />
-              </div>
-              <div class="portal-field">
-                <label>问题类型</label>
-                <input
-                  v-model="detailForm.issueType"
-                  class="portal-input"
-                  data-testid="rectify-detail-issueType"
-                />
-              </div>
-              <div class="portal-field">
-                <label>开始日期</label>
-                <input
-                  v-model="detailForm.rectifyStartDate"
-                  class="portal-input"
-                  type="date"
-                  data-testid="rectify-detail-startDate"
-                />
-              </div>
-              <div class="portal-field">
-                <label>结束日期</label>
-                <input
-                  v-model="detailForm.rectifyEndDate"
-                  class="portal-input"
-                  type="date"
-                  data-testid="rectify-detail-endDate"
-                />
-              </div>
-            </div>
-            <div class="portal-field">
-              <label>问题描述</label>
-              <input
-                v-model="detailForm.issueText"
-                class="portal-input"
-                data-testid="rectify-detail-issueText"
-              />
-            </div>
-            <div class="portal-field">
-              <label>整改计划</label>
-              <input
-                v-model="detailForm.rectifyPlan"
-                class="portal-input"
-                data-testid="rectify-detail-plan"
-              />
-            </div>
-            <button
-              type="button"
-              class="portal-button portal-button--primary"
-              :disabled="detailSaving"
-              data-testid="submit-rectify-detail"
-              @click="submitDetail"
-            >
-              {{ detailSaving ? '提交中…' : '提交明细' }}
-            </button>
+          <div class="portal-field">
+            <label>整改计划</label>
+            <input
+              v-model="detailForm.rectifyPlan"
+              class="portal-input"
+              data-testid="rectify-detail-plan"
+            />
           </div>
+          <button
+            type="button"
+            class="portal-button portal-button--primary"
+            :disabled="detailSaving"
+            data-testid="submit-rectify-detail"
+            @click="submitDetail"
+          >
+            {{ detailSaving ? '提交中…' : '提交明细' }}
+          </button>
         </div>
-      </aside>
+      </DetailDrawer>
     </div>
   </section>
 </template>
@@ -604,9 +670,35 @@ onMounted(() => {
 }
 
 .mon-tabs {
-  display: flex;
+  display: inline-flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 3px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius);
+  background: var(--fin-surface-muted);
+}
+
+.mon-tabs .portal-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--fin-text-secondary);
+}
+
+.mon-tabs .portal-button:hover:not(:disabled) {
+  color: var(--fin-text);
+  border-color: transparent;
+  background: var(--fin-surface);
+}
+
+.mon-tabs .portal-button--primary {
+  border-color: var(--fin-border);
+  background: var(--fin-surface);
+  color: var(--fin-primary);
+  font-weight: 600;
+  box-shadow: var(--fin-shadow-sm);
 }
 
 .mon-filter-field {

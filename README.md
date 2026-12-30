@@ -9,7 +9,7 @@
 ```text
 risk-platform-ui/
 ├─ packages/
-│  ├─ shared-ui/                 # @risk-platform/shared-ui：主题令牌、httpClient、SSE、权限、虚拟表格、图表、表格偏好/筛选条/导入导出条
+│  ├─ shared-ui/                 # @risk-platform/shared-ui：双主题令牌、httpClient、SSE、权限、FinanceTable/FinanceChart/QueryFilterBar/KpiMetricStrip/DetailDrawer/StatusTag/DictSelect/ImportExportBar
 │  └─ datamid-admin/             # @risk-platform/datamid-admin：6 个中台运维页（含 Phase 4A 声明式语义视图入口）+ createDatamidAdminRoutes()
 ├─ apps/
 │  └─ risk-portal/               # @risk-platform/risk-portal：统一登录、多标签工作台、下载中心抽屉、扩展槽
@@ -17,10 +17,11 @@ risk-platform-ui/
 │     ├─ src/stores/             # authStore（Token/用户/权限码/capabilities）
 │     ├─ src/router/             # 动态路由挂载、权限与能力守卫、403/404 兜底、主数据/监控/绩效/压测路由
 │     ├─ src/layouts/            # PortalLayout（侧边栏、多标签、平台日、主题、修改密码）
-│     ├─ src/pages/              # LoginPage、HomePage、ForbiddenPage、masterdata/ 5 个主数据页、monitoring/ 3 个监控页、fivelevel/ 1 个五级分类页、threelist/ 1 个三单页、performance/ 4 个绩效页、stresstest/ 3 个压测页
+│     ├─ src/pages/              # LoginPage、HomePage、ForbiddenPage、masterdata/ 5 个主数据页、monitoring/ 3 个监控页、fivelevel/ 1 个五级分类页、threelist/ 1 个三单页、performance/ 4 个绩效页、stresstest/ 3 个压测页（共 17 个业务页 + 驾驶舱）
 │     ├─ src/components/         # DownloadCenterDrawer（下载中心 + SSE 进度通知）
 │     ├─ src/extensions/         # registry.ts（registerExtension 协议）、smokeExt.ts（冒烟扩展）
-│     └─ tests/                  # Vitest 组件/守卫/扩展/主数据页面单测
+│     └─ tests/                  # Vitest 组件/守卫/扩展/主数据/监控/绩效/压测/驾驶舱/Phase 4B 视觉交互单测
+├─ docs/                         # Phase 4B 双主题 × 双分辨率 × 双规格验收记录（UI_VISUAL_QA_CHECKLIST.md）
 ├─ deploy/
 │  ├─ nginx/risk-platform.conf   # 全环境标准 Nginx 模板
 │  └─ docker/Dockerfile          # 多阶段构建：Node 构建 SPA + Nginx 托管
@@ -80,6 +81,7 @@ pnpm --filter @risk-platform/risk-portal preview
 - `shared-ui` 的 `httpClient` 自动注入 `Authorization: Bearer <accessToken>` 并解包 `ApiResponse<T>`（`code === "0"` 返回 `data`）。
 - 默认 Token Store 使用浏览器存储键 `risk_platform_access_token` / `risk_platform_refresh_token`。
 - 明暗主题通过 `useTheme()` 切换，持久化键为 `risk-platform-theme`，根节点同步 `data-theme` 与 `dark` class。
+- Phase 4B 双主题金融 Design System（`light` 机构投研终端 · 浅 / `dark` 机构投研终端 · 深）：`tokens.css` 维护 `--fin-*` 与 `--el-*` 双主题桥接，主色深海蓝 `#1f5eff`/`#5b8dff`、涨/超限红 `#d93025`/`#ff6b5e`、跌/安全绿 `#12805c`/`#35c79a`、预警橙 `#d97706`/`#f5a524`，行高 `34px`、圆角 `6px/4px`；所有金额/收益率/权重/回撤强制 `tabular-nums` 等宽右对齐，`FinanceChart` 内置双主题金融配色并随主题切换自动重绘，暗黑模式补齐 Element Plus 弹窗/下拉框/标签对比度覆盖。
 
 ## 5. 插件/外挂扩展指南
 
@@ -131,8 +133,9 @@ $env:VITE_CUST_EXT='smoke'; pnpm --filter @risk-platform/risk-portal build
 ### 5.2 前端工程规范
 
 - **组件与主题**：统一复用 `@risk-platform/shared-ui` 的 Element Plus 主题桥接与 Tailwind CSS 金融令牌（见 `packages/shared-ui/src/theme/tokens.css`），高密度紧凑排版使用 `small` 尺寸与等宽数字 `tabular-nums`。
-- **虚拟表格**：所有列表页使用 `<FinanceTable>`（`@tanstack/vue-table` + `@tanstack/vue-virtual`），数据量 `> 200` 行自动启用虚拟滚动，固定行高默认 `36px`，支持排序/列显隐与偏好读写钩子。
-- **图表**：只允许通过 `<FinanceChart>`（`echarts/core` 按需注册），禁止页面全量 `import * as echarts`。
+- **虚拟表格**：所有列表页使用 `<FinanceTable>`（`@tanstack/vue-table` + `@tanstack/vue-virtual`），数据量 `> 200` 行自动启用虚拟滚动，固定行高默认 `34px`，支持数值列等宽右对齐、列显隐与排序 Popover、偏好读写钩子、空态与加载骨架屏。
+- **图表**：只允许通过 `<FinanceChart>`（`echarts/core` 按需注册），内置 `light`/`dark` 双主题配色盘、主题切换自动重绘、空态与加载占位，禁止页面全量 `import * as echarts`。
+- **通用件清单**：`FinanceTable`、`FinanceChart`、`QueryFilterBar`、`KpiMetricStrip`、`DetailDrawer`、`StatusTag`、`DictSelect`、`ImportExportBar`、`permissionDirective` 及 `useTheme`/`useDict`/`usePermission`/`useTablePreference`/`useTaskProgress`/`finance` 格式化工具。
 - **请求与实时通道**：页面禁止直接 `import axios`，统一使用 `httpClient` 与 `useTaskProgress`（SSE 断线按 `2s → 5s → 10s → 30s` 退避重连）。
 - **依赖边界**：`apps/*` 仅依赖 `@risk-platform/shared-ui` 与 `packages/*`；`packages/*` 严禁依赖 `apps/*`；`packages/datamid-admin` 只依赖 `@risk-platform/shared-ui`、`element-plus`、`vue`、`vue-router`。
 - **路由懒加载**：`risk-portal` 在守卫阶段动态加载 `@risk-platform/datamid-admin`，主入口首包 JS（gzip）保持在基线 `<= 300KB` 内。
@@ -255,6 +258,18 @@ docker compose up -d --build
 | 接口 404/502 或代理地址错误 | `httpClient` 使用同源 `/api/v1/**`：容器内由 Nginx 的 `upstream risk_app_backend`（`risk-app:8080`）转发；宿主机直连后端用 `http://localhost:18080`，不要使用 `127.0.0.1:8080` 访问后端（该地址是门户 Nginx）；本地 Vite 开发通过 `VITE_API_TARGET` 指向后端（默认 `http://127.0.0.1:8080`）；修改 Nginx 配置后需重新构建/重启 `risk-portal` 容器，并检查 `docker compose ps` 中 `risk-app` 是否 `healthy`。 |
 | 登录页验证码/接口 401 | 确认通过门户访问且时间正常；`/api/v1/platform/profile`、`/api/v1/platform/capabilities` 等受保护接口需先登录携带 Bearer Token；可运行后端 `deploy/docker/smoke-test.ps1` 复核完整登录链路。 |
 
+### 5.7 Phase 4B 双主题设计体系、17 业务页精修与驾驶舱演示指引
+
+- **设计体系**：`packages/shared-ui/src/theme/tokens.css` 提供 `light` / `dark` 双主题 CSS Token（纯 Token 驱动、零重复模板），`useTheme()` 负责切换与持久化；`FinanceTable`、`FinanceChart`、`QueryFilterBar`、`KpiMetricStrip`、`DetailDrawer` 为统一通用件。
+- **壳层与登录页**：`LoginPage.vue` 左右分栏现代机构登录；`PortalLayout.vue` 提供可折叠侧边栏、顶部业务日、`lite`/`full` 规格徽标、明暗主题切换、下载中心入口与用户信息；`DownloadCenterDrawer.vue` 统一导出任务进度与状态层级。
+- **驾驶舱与 17 个业务页**：`HomePage.vue` 升级为高管风控绩效总览驾驶舱（KPI 带 + 双栏主图 + 按 `capabilities` 自动裁剪的切片卡片网格）；17 页完成 KPI 摘要条、右侧详情抽屉、宽表字段分组冻结、报告安全预览抽屉与 `CALC_PROC` 公式步骤抽屉精修：
+  - 主数据 5 页：组合/标的顶部 `KpiMetricStrip`、行点击 `DetailDrawer`（基础属性、代销机构/销售区域标签、赎回计划）；分类树/曲线列表 280px 固定宽 + 右侧自适应；收益率曲线双主题自适应与精准期限点悬浮。
+  - 风险监控/五级/三单 5 页：监控概览 KPI 与趋势/分布图联动筛选；统一分段 Tab 与 `StatusTag` 语义色；五级/三单宽表 4 档字段分组（核心概览/风险评级/交易对手与增信/全部列）+ 首两列冻结；整改明细、风险日志与历史快照统一收进 `DetailDrawer`。
+  - 绩效归因 4 页：收益/回撤/夏普/胜率 KPI 条与图表/明细联动；同业排名高亮当前组合与分位条；报告安全预览使用 `DetailDrawer` 且仅渲染净化纯文本（无裸 `v-html`）。
+  - 压力测试 3 页：冲击参数表单分组卡片化；任务列表内嵌 `QUEUED → LOADING → CALCULATING → SUCCEEDED` SSE 实时阶段进度条；结果页轻度/中度/重度三档对比卡片 + 点击任意指标值打开等宽高亮 `CALC_PROC` 步骤抽屉。
+- **驾驶舱演示指引**：使用后端 `docker compose` 启动完整沙箱（`full` 使用 `deploy/docker/.env.full.example`，`lite` 使用 `.env.lite.example`），登录 `padmin / Admin@12345` 进入首页即可查看由 `07_phase4b_rich_demo_seed_*` 提供的 20+ 组合、45 个交易日连续净值/收益曲线与多级预警 KPI；顶部切换明暗主题，逐页体验 17 个业务页的 KPI 条、详情抽屉、宽表分组冻结与 `CALC_PROC` 交互；`lite` 模式下仅显示 `masterdata` + `monitoring` + `integration` 菜单且首页自动隐藏其余切片卡片。
+- **验收记录**：双主题对比度、1440×900/1920×1080 分辨率、双规格与全量命令结果见 `docs/UI_VISUAL_QA_CHECKLIST.md`。
+
 ## 6. 验收测试命令
 
 ```bash
@@ -282,11 +297,12 @@ nginx -t -c deploy/nginx/risk-platform.conf
 node -e "const fs=require('fs'),z=require('zlib'),p='apps/risk-portal/dist/assets';for(const f of fs.readdirSync(p)){if(f.endsWith('.js'))console.log(f,z.gzipSync(fs.readFileSync(p+'/'+f)).length)}"
 ```
 
-## 7. Phase 4A 增量说明与 Phase 4B 规划
+## 7. Phase 4A / 4B 收官说明
 
-- **`datamid-admin` 声明式语义视图入口**：新增最简 `packages/datamid-admin/src/pages/SemanticViewAdminPage.vue`（已由 `createDatamidAdminRoutes()` 挂载），提供语义视图列表、预览试跑（`POST /api/v1/datamid/semantic/views/{viewCode}/query`）与一键导出（`POST /api/v1/datamid/semantic/views/{viewCode}/export`），供研发与实施人员直接配置和验证语义视图；对应后端 Phase 4A Task 2 的声明式语义引擎与内置视图 `v_portfolio_kpi_overview`、`v_monitoring_alert_feed`。
-- **中台运维入口**：`datamid-admin` 现包含 6 个页面（数据源管理、模型调试与试跑、ETL 插件与跑批、ACL 任务监控、缓存治理、声明式语义视图配置），路由与权限/能力守卫保持既有约定。
-- **后续 Phase 4B**：本阶段仅挂载最简功能入口，未做全站视觉精修；下一阶段 **Phase 4B** 将开展全站金融风 Design System 视觉精修、壳层重塑与详情抽屉交互升级。
+- **Phase 4A 增量**：
+  - **`datamid-admin` 声明式语义视图入口**：新增最简 `packages/datamid-admin/src/pages/SemanticViewAdminPage.vue`（已由 `createDatamidAdminRoutes()` 挂载），提供语义视图列表、预览试跑（`POST /api/v1/datamid/semantic/views/{viewCode}/query`）与一键导出（`POST /api/v1/datamid/semantic/views/{viewCode}/export`）。
+  - **中台运维入口**：`datamid-admin` 现包含 6 个页面（数据源管理、模型调试与试跑、ETL 插件与跑批、ACL 任务监控、缓存治理、声明式语义视图配置），路由与权限/能力守卫保持既有约定。
+- **Phase 4B 收官**：已完成双主题金融 Design System、`shared-ui` 通用件升级与新增（`KpiMetricStrip`/`DetailDrawer`）、登录页/门户壳层/下载中心重塑、HomePage 驾驶舱与 17 个业务页信息密度与交互下钻精修；双主题 × 双分辨率 × 双规格巡检结果记录于 `docs/UI_VISUAL_QA_CHECKLIST.md`，整套新风险绩效平台重构正式收官。
 - **前端验收命令**（保持不变）：
 
 ```bash

@@ -43,6 +43,18 @@ function isActive(record: DownloadRecord): boolean {
   return status.length > 0 && !TERMINAL_STATES.has(status);
 }
 
+function isSuccess(record: DownloadRecord): boolean {
+  return ['SUCCEEDED', 'SUCCESS', 'COMPLETED'].includes((record.status ?? '').toUpperCase());
+}
+
+function downloadHref(record: DownloadRecord): string | null {
+  if (!isSuccess(record)) {
+    return null;
+  }
+  const href = record.reusltFile || record.resultFile;
+  return href && href.trim() ? href.trim() : null;
+}
+
 function statusClass(status: string | null): string {
   const normalized = (status ?? '').toUpperCase();
   if (['SUCCEEDED', 'SUCCESS', 'COMPLETED'].includes(normalized)) {
@@ -218,11 +230,16 @@ watch(
             已接收 {{ progressEvents.length }} 条 SSE 事件 ·
             {{ progressState.phase || '阶段待定' }}
           </div>
-          <div class="portal-progress">
-            <div
-              class="portal-progress__bar"
-              :style="{ width: `${clampPercent(progressState.progressPercent)}%` }"
-            ></div>
+          <div class="portal-progress-row">
+            <div class="portal-progress" data-testid="download-sse-progress-bar">
+              <div
+                class="portal-progress__bar"
+                :style="{ width: `${clampPercent(progressState.progressPercent)}%` }"
+              ></div>
+            </div>
+            <span class="portal-progress__text fin-tabular-nums">
+              {{ clampPercent(progressState.progressPercent) }}%
+            </span>
           </div>
         </div>
 
@@ -250,14 +267,28 @@ watch(
             文件：{{ record.fileName || record.reusltFile || record.resultFile || '-' }} ·
             更新：{{ record.updatedAt || record.createdAt || '-' }}
           </div>
-          <div v-if="isActive(record)" class="portal-progress">
-            <div
-              class="portal-progress__bar"
-              :style="{ width: `${recordProgress(record)}%` }"
-            ></div>
+          <div v-if="isActive(record)" class="portal-progress-row">
+            <div class="portal-progress" :data-testid="`download-progress-${record.taskId}`">
+              <div
+                class="portal-progress__bar"
+                :style="{ width: `${recordProgress(record)}%` }"
+              ></div>
+            </div>
+            <span class="portal-progress__text fin-tabular-nums">
+              {{ recordProgress(record) }}%
+            </span>
           </div>
           <div v-if="record.errorMessage" class="portal-error">{{ record.errorMessage }}</div>
-          <div class="portal-row" style="margin-top: 8px">
+          <div class="portal-row portal-download-item__actions">
+            <a
+              v-if="downloadHref(record)"
+              class="portal-button portal-button--small portal-button--primary portal-download-link"
+              :href="downloadHref(record) || '#'"
+              :download="record.fileName || undefined"
+              :data-testid="`download-file-${record.taskId}`"
+            >
+              立即下载
+            </a>
             <button
               v-if="isActive(record)"
               class="portal-button portal-button--small portal-button--danger"
@@ -306,3 +337,63 @@ watch(
     </aside>
   </div>
 </template>
+
+<style scoped>
+.portal-download-item {
+  border-left: 3px solid var(--fin-border-strong);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.portal-download-item:hover {
+  border-left-color: var(--fin-primary);
+  box-shadow: var(--fin-shadow-sm);
+}
+
+.portal-download-item__head :deep(.portal-tag) {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.portal-progress-row .portal-progress {
+  flex: 1;
+  margin-top: 0;
+}
+
+.portal-progress__bar {
+  background: linear-gradient(90deg, var(--fin-primary), color-mix(in srgb, var(--fin-primary) 70%, #fff));
+}
+
+.portal-progress__text {
+  min-width: 38px;
+  text-align: right;
+  color: var(--fin-text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-download-item__actions {
+  margin-top: 8px;
+  justify-content: flex-end;
+}
+
+.portal-download-link {
+  text-decoration: none;
+}
+
+.portal-drawer__header {
+  background: var(--fin-surface-muted);
+}
+
+.portal-drawer__footer {
+  background: var(--fin-surface-muted);
+}
+</style>

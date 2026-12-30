@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import {
   FinanceTable,
   QueryFilterBar,
+  StatusTag,
   useTablePreference,
   useTaskProgress,
   type FinanceTableColumn,
@@ -52,6 +53,36 @@ const {
   },
 });
 
+const taskStages = [
+  { key: 'QUEUED', label: 'QUEUED' },
+  { key: 'LOADING', label: 'LOADING' },
+  { key: 'CALCULATING', label: 'CALCULATING' },
+  { key: 'SUCCEEDED', label: 'SUCCEEDED' },
+];
+
+function resolveStageIndex(
+  state: string | undefined,
+  phase: string | undefined,
+  progress: unknown,
+): number {
+  const normalizedState = String(state ?? '').trim().toUpperCase();
+  const normalizedPhase = String(phase ?? '').trim().toUpperCase();
+  if (normalizedState === 'SUCCEEDED') {
+    return 3;
+  }
+  if (normalizedPhase === 'CALCULATING' || normalizedPhase === 'CALC') {
+    return 2;
+  }
+  if (normalizedPhase === 'LOADING') {
+    return 1;
+  }
+  if (normalizedState === 'RUNNING') {
+    const pct = Number(progress ?? 0);
+    return Number.isFinite(pct) && pct >= 66 ? 2 : 1;
+  }
+  return 0;
+}
+
 const taskColumns: FinanceTableColumn<StressTaskView>[] = [
   { key: 'taskId', title: '任务编号', width: 210, fixed: 'left', sortable: true },
   { key: 'engineType', title: '执行引擎', width: 150 },
@@ -63,6 +94,7 @@ const taskColumns: FinanceTableColumn<StressTaskView>[] = [
     align: 'right',
     formatter: (value: unknown) => `${Number(value ?? 0)}%`,
   },
+  { key: 'stage', title: '执行阶段（SSE 实时）', width: 340, sortable: false },
   { key: 'bizDate', title: '业务日期', width: 120 },
   {
     key: 'portIds',
@@ -98,6 +130,21 @@ const canOpenResult = computed(
 const canCancelActive = computed(
   () => Boolean(activeTaskId.value) && isActiveStatus(progressDisplayState.value),
 );
+
+const activeStageIndex = computed(() =>
+  resolveStageIndex(
+    progressDisplayState.value,
+    progressState.value.phase,
+    progressPercent.value,
+  ),
+);
+
+function rowStageIndex(row: StressTaskView): number {
+  if (row.taskId && row.taskId === activeTaskId.value) {
+    return activeStageIndex.value;
+  }
+  return resolveStageIndex(row.status ?? row.state, row.phase, row.progress);
+}
 
 async function loadTasks(): Promise<void> {
   loading.value = true;
@@ -348,6 +395,27 @@ onMounted(() => {
         <span>进度：{{ progressPercent }}%</span>
         <span>事件数：{{ progressEvents.length }}</span>
       </div>
+      <div class="st-progress-steps" data-testid="stress-task-stage-steps">
+        <template v-for="(stage, index) in taskStages" :key="stage.key">
+          <span
+            class="st-progress-step"
+            :class="{
+              'st-progress-step--done': index < activeStageIndex,
+              'st-progress-step--active': index === activeStageIndex,
+            }"
+            :data-stage="stage.key"
+          >
+            {{ stage.label }}
+          </span>
+          <span
+            v-if="index < taskStages.length - 1"
+            class="st-progress-step__arrow"
+            aria-hidden="true"
+          >
+            →
+          </span>
+        </template>
+      </div>
       <div class="st-progress-track">
         <div
           class="st-progress-track__bar"
@@ -371,6 +439,35 @@ onMounted(() => {
         :preference-loader="taskPreference.preferenceLoader"
         :preference-saver="taskPreference.preferenceSaver"
       >
+        <template #cell-status="{ row }">
+          <StatusTag :value="row.status" :label="String(row.status ?? '-')" />
+        </template>
+        <template #cell-stage="{ row }">
+          <div
+            class="st-stage-steps"
+            :data-testid="`task-stage-${row.taskId}`"
+            :data-active-stage="rowStageIndex(row)"
+          >
+            <template v-for="(stage, index) in taskStages" :key="stage.key">
+              <span
+                class="st-stage-step"
+                :class="{
+                  'st-stage-step--done': index < rowStageIndex(row),
+                  'st-stage-step--active': index === rowStageIndex(row),
+                }"
+              >
+                {{ stage.label }}
+              </span>
+              <span
+                v-if="index < taskStages.length - 1"
+                class="st-stage-step__arrow"
+                aria-hidden="true"
+              >
+                →
+              </span>
+            </template>
+          </div>
+        </template>
         <template #cell-actions="{ row }">
           <div class="st-row-actions">
             <button
@@ -612,6 +709,49 @@ onMounted(() => {
   gap: 14px;
   font-size: 12px;
   color: var(--fin-text-secondary);
+}
+
+.st-progress-steps,
+.st-stage-steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 3px;
+  font-size: 10px;
+  line-height: 1;
+  overflow: hidden;
+}
+
+.st-progress-step,
+.st-stage-step {
+  padding: 3px 5px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius-sm);
+  background: var(--fin-surface);
+  color: var(--fin-text-disabled);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-progress-step--done,
+.st-stage-step--done {
+  border-color: color-mix(in srgb, var(--fin-success) 40%, transparent);
+  background: color-mix(in srgb, var(--fin-success) 10%, transparent);
+  color: var(--fin-success);
+}
+
+.st-progress-step--active,
+.st-stage-step--active {
+  border-color: var(--fin-primary);
+  background: var(--fin-primary-soft);
+  color: var(--fin-primary);
+  font-weight: 600;
+}
+
+.st-progress-step__arrow,
+.st-stage-step__arrow {
+  color: var(--fin-text-disabled);
+  font-size: 10px;
 }
 
 .st-progress-track {

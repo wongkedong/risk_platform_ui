@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import {
   FinanceTable,
+  KpiMetricStrip,
   QueryFilterBar,
   useTablePreference,
   type FinanceTableColumn,
+  type KpiMetricItem,
 } from '@risk-platform/shared-ui';
 import {
   batchAssignLabels,
@@ -28,6 +30,50 @@ const rows = ref<LabelView[]>([]);
 const loading = ref(false);
 const loadError = ref<string | null>(null);
 const selectedIds = ref<string[]>([]);
+
+const kpiItems = computed<KpiMetricItem[]>(() => {
+  const dynamicCount = rows.value.filter((row) => Boolean(row.dynamic)).length;
+  const sourceTables = new Set(rows.value.map((row) => row.labelSourceTable).filter(Boolean));
+  return [
+    {
+      key: 'total',
+      title: '标签总数',
+      value: total.value,
+      unit: '个',
+      hint: '当前筛选条件',
+      tone: 'primary',
+    },
+    {
+      key: 'page',
+      title: '本页标签',
+      value: rows.value.length,
+      unit: '个',
+      hint: `第 ${page.value} 页`,
+    },
+    {
+      key: 'dynamic',
+      title: '动态标签',
+      value: dynamicCount,
+      unit: '个',
+      hint: '本页动态计算',
+      tone: dynamicCount > 0 ? 'warning' : 'default',
+    },
+    {
+      key: 'sources',
+      title: '来源表',
+      value: sourceTables.size,
+      unit: '张',
+      hint: '本页去重统计',
+    },
+    {
+      key: 'selected',
+      title: '已选标签',
+      value: selectedIds.value.length,
+      unit: '个',
+      hint: '批量加标待处理',
+    },
+  ];
+});
 
 const drawerVisible = ref(false);
 const editingLabelId = ref<string | null>(null);
@@ -293,6 +339,13 @@ onMounted(() => {
         </button>
       </div>
     </header>
+
+    <KpiMetricStrip
+      class="md-kpi"
+      :items="kpiItems"
+      :loading="loading"
+      :selectable="false"
+    />
 
     <QueryFilterBar :loading="loading" :active-count="keyword ? 1 : 0" @search="onSearch" @reset="onReset">
       <label class="md-filter-field">
@@ -613,5 +666,9 @@ onMounted(() => {
   z-index: 1050;
   height: fit-content;
   max-width: 92vw;
+}
+
+.md-kpi {
+  margin-bottom: 2px;
 }
 </style>

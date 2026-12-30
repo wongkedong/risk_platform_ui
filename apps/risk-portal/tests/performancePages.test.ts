@@ -539,8 +539,8 @@ describe('four core performance pages (T3C-5-01 / T3C-5-03)', () => {
     await flushPromises();
     await nextTick();
     expect(winRate.find('[data-testid="winrate-analysis-page"]').exists()).toBe(true);
-    expect(winRate.find('[data-testid="winrate-kpi-return1m"]').text()).toContain('0.0123');
-    expect(winRate.find('[data-testid="winrate-kpi-winrate1m"]').text()).toContain('0.61');
+    expect(winRate.find('[data-testid="kpi-return1m"]').text()).toContain('0.0123');
+    expect(winRate.find('[data-testid="kpi-winrate1m"]').text()).toContain('0.61');
     expect(winRate.find('[data-testid="winrate-trend-chart"]').exists()).toBe(true);
     expect(winRate.find('[data-testid="winrate-trend-chart"]').findComponent({ name: 'FinanceChart' }).exists()).toBe(true);
     expect(winRate.find('[data-testid="winrate-metrics-table"]').text()).toContain('0.0123');

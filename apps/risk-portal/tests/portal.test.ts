@@ -2,8 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { httpClient } from '@risk-platform/shared-ui';
+import { httpClient, initTheme } from '@risk-platform/shared-ui';
 import LoginPage from '../src/pages/LoginPage.vue';
+import PortalLayout from '../src/layouts/PortalLayout.vue';
 import DownloadCenterDrawer from '../src/components/DownloadCenterDrawer.vue';
 import { createPortalRouter, portalMenuGroups, resetPortalRoutes } from '../src/router';
 import { authStore } from '../src/stores/authStore';
@@ -173,6 +174,7 @@ afterEach(() => {
   resetPortalRoutes();
   resetExtensions();
   localStorage.clear();
+  initTheme('light');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -334,6 +336,8 @@ describe('login page', () => {
     await flushPromises();
     await nextTick();
 
+    expect(wrapper.find('[data-testid="login-page"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="login-theme-toggle"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="login-captcha-image"]').attributes('src')).toContain(
       'data:image/png;base64',
     );
@@ -399,6 +403,66 @@ describe('login page', () => {
     await nextTick();
 
     expect(wrapper.find('[data-testid="login-error"]').text()).toContain('账号已锁定');
+    wrapper.unmount();
+  });
+});
+
+describe('portal shell layout (T4B-1-03)', () => {
+  it('renders business day, lite/full spec badge, theme switcher and download center interactions', async () => {
+    const calls = installBackend((call) => {
+      if (call.method === 'GET' && call.path === '/api/v1/platform/biz-date') {
+        return { bizDate: '2026-12-29', sysDate: '2026-12-30', jxuSysDate: '2026-12-29' };
+      }
+      if (call.method === 'GET' && call.path === '/api/v1/platform/downloads') {
+        return { records: [], total: 0, page: 1, pageSize: 10, totalPages: 0 };
+      }
+      return new Error(`unexpected call ${call.method} ${call.path}`);
+    });
+    authStore.state.profile = ADMIN_PROFILE as any;
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: '/',
+          component: PortalLayout,
+          children: [
+            {
+              path: 'home',
+              component: { template: '<div>home</div>' },
+              meta: { title: '工作台' },
+            },
+          ],
+        },
+      ],
+    });
+    await router.push('/home');
+    await router.isReady();
+
+    const wrapper = mount(PortalLayout, { global: { plugins: [router] } });
+    await flushPromises();
+    await nextTick();
+
+    expect(wrapper.find('[data-testid="portal-layout"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="biz-date-pill"]').text()).toContain('2026-12-29');
+    expect(wrapper.find('[data-testid="spec-badge"]').text().toLowerCase()).toMatch(/lite|full/);
+    expect(wrapper.find('[data-testid="current-user"]').text()).toContain('超级管理员');
+    expect(wrapper.find('[data-testid="open-download-center"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="toggle-sidebar"]').trigger('click');
+    expect(wrapper.find('[data-testid="portal-layout"]').classes()).toContain(
+      'portal-shell--collapsed',
+    );
+
+    await wrapper.find('[data-testid="toggle-theme"]').trigger('click');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    await wrapper.find('[data-testid="open-download-center"]').trigger('click');
+    await flushPromises();
+    await nextTick();
+    expect(wrapper.find('[data-testid="download-drawer"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="download-empty"]').exists()).toBe(true);
+    expect(calls.some((call) => call.path === '/api/v1/platform/biz-date')).toBe(true);
     wrapper.unmount();
   });
 });

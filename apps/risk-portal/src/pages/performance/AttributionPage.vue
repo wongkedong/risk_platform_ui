@@ -3,10 +3,12 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import {
   FinanceChart,
   FinanceTable,
+  KpiMetricStrip,
   QueryFilterBar,
   useTablePreference,
   type FinanceChartOption,
   type FinanceTableColumn,
+  type KpiMetricItem,
 } from '@risk-platform/shared-ui';
 import {
   createCampisiMapping,
@@ -40,6 +42,8 @@ const bizDate = ref('2026-12-30');
 
 const loading = ref(false);
 const loadError = ref<string | null>(null);
+const selectedBrinsonPortId = ref('');
+const selectedCampisiPortId = ref('');
 
 const brinsonPortfolio = ref<BrinsonPortfolioRow[]>([]);
 const brinsonSector = ref<BrinsonSectorRow[]>([]);
@@ -72,16 +76,95 @@ const mappingForm = reactive({
 });
 
 function numberValue(value: unknown): number {
-  const parsed = Number(value ?? 0);
+  const parsed = Number(String(value ?? 0).replace(/,/g, ''));
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-const brinsonChartOption = computed<FinanceChartOption>(() => {
+function metricTone(value: unknown): 'up' | 'down' | 'default' {
+  const numeric = numberValue(value);
+  if (numeric > 0) {
+    return 'up';
+  }
+  if (numeric < 0) {
+    return 'down';
+  }
+  return 'default';
+}
+
+function metricValue(value: unknown): string | number {
+  if (value === null || value === undefined || value === '') {
+    return '-';
+  }
+  return value as string | number;
+}
+
+const kpiItems = computed<KpiMetricItem[]>(() => {
+  if (activeTab.value === 'campisi') {
+    const first = campisiPortfolio.value[0] ?? {};
+    return [
+      { key: 'intIncome', title: '利息收入', value: metricValue(first.intIncome), tone: 'primary' },
+      { key: 'totalRevenuePer', title: '总收益率', value: metricValue(first.totalRevenuePer), tone: metricTone(first.totalRevenuePer) },
+      { key: 'pxXy', title: '票息效应', value: metricValue(first.pxXy), tone: metricTone(first.pxXy) },
+      { key: 'jgslXy', title: '收敛效应', value: metricValue(first.jgslXy), tone: metricTone(first.jgslXy) },
+      { key: 'zbld', title: '资本利得', value: metricValue(first.zbld), tone: metricTone(first.zbld) },
+    ];
+  }
+  if (activeTab.value === 'contribution') {
+    const first = assetContribution.value[0] ?? {};
+    return [
+      { key: 'conReturnPort', title: '组合收益贡献', value: metricValue(first.conReturnPort), tone: metricTone(first.conReturnPort) },
+      { key: 'conReturnLlz', title: '利率债贡献', value: metricValue(first.conReturnLlz), tone: metricTone(first.conReturnLlz) },
+      { key: 'conReturnGmjj', title: '公募基金贡献', value: metricValue(first.conReturnGmjj), tone: metricTone(first.conReturnGmjj) },
+      { key: 'conReturnPtg', title: '普通股贡献', value: metricValue(first.conReturnPtg), tone: metricTone(first.conReturnPtg) },
+      { key: 'conReturnQt', title: '其他贡献', value: metricValue(first.conReturnQt), tone: metricTone(first.conReturnQt) },
+    ];
+  }
   const first = brinsonPortfolio.value[0] ?? {};
+  return [
+    { key: 'portReturn', title: '组合收益', value: metricValue(first.portReturn), tone: metricTone(first.portReturn) },
+    { key: 'benchmarkReturn', title: '基准收益', value: metricValue(first.benchmarkReturn), tone: 'default' },
+    { key: 'alphaReturn', title: '超额收益', value: metricValue(first.alphaReturn), tone: metricTone(first.alphaReturn) },
+    { key: 'arReturn', title: '资产配置', value: metricValue(first.arReturn), tone: metricTone(first.arReturn) },
+    { key: 'srReturn', title: '个券选择', value: metricValue(first.srReturn), tone: metricTone(first.srReturn) },
+  ];
+});
+
+function onBrinsonRowClick(row: BrinsonPortfolioRow): void {
+  selectedBrinsonPortId.value = String(row.portId ?? '');
+}
+
+function onCampisiRowClick(row: CampisiPortfolioRow): void {
+  selectedCampisiPortId.value = String(row.portId ?? '');
+}
+
+function pickBrinsonPortfolio(): Record<string, any> {
+  if (!selectedBrinsonPortId.value) {
+    return brinsonPortfolio.value[0] ?? {};
+  }
+  return (
+    brinsonPortfolio.value.find((item) => item.portId === selectedBrinsonPortId.value) ??
+    brinsonPortfolio.value[0] ??
+    {}
+  );
+}
+
+function pickCampisiPortfolio(): Record<string, any> {
+  if (!selectedCampisiPortId.value) {
+    return campisiPortfolio.value[0] ?? {};
+  }
+  return (
+    campisiPortfolio.value.find((item) => item.portId === selectedCampisiPortId.value) ??
+    campisiPortfolio.value[0] ??
+    {}
+  );
+}
+
+const brinsonChartOption = computed<FinanceChartOption>(() => {
+  const first = pickBrinsonPortfolio();
   return {
-    tooltip: { trigger: 'axis' },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     legend: { data: ['资产配置', '个券选择', '交互收益'] },
-    grid: { left: 52, right: 24, top: 40, bottom: 32 },
+    grid: { left: 52, right: 24, top: 36, bottom: 28 },
     xAxis: { type: 'category', data: [String(first.portId ?? portId.value)] },
     yAxis: { type: 'value' },
     series: [
@@ -105,11 +188,11 @@ const brinsonChartOption = computed<FinanceChartOption>(() => {
 });
 
 const campisiChartOption = computed<FinanceChartOption>(() => {
-  const first = campisiPortfolio.value[0] ?? {};
+  const first = pickCampisiPortfolio();
   return {
-    tooltip: { trigger: 'axis' },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     legend: { data: ['票息效应', '收敛效应', '资本利得', '国债曲线', '利差效应'] },
-    grid: { left: 52, right: 24, top: 40, bottom: 32 },
+    grid: { left: 52, right: 24, top: 36, bottom: 28 },
     xAxis: {
       type: 'category',
       data: ['票息效应', '收敛效应', '资本利得', '国债曲线', '利差效应'],
@@ -469,6 +552,13 @@ onMounted(() => {
       {{ loadError }}
     </div>
 
+    <KpiMetricStrip
+      class="attr-kpi"
+      :items="kpiItems"
+      :loading="loading"
+      :selectable="false"
+    />
+
     <div class="attr-tabs">
       <button
         type="button"
@@ -511,9 +601,10 @@ onMounted(() => {
           row-key="portId"
           table-id="performance-brinson"
           :loading="loading"
-          :height="260"
+          :height="240"
           :preference-loader="brinsonPreference.preferenceLoader"
           :preference-saver="brinsonPreference.preferenceSaver"
+          @row-click="onBrinsonRowClick"
         />
       </div>
       <div data-testid="attribution-brinson-sector-table">
@@ -540,9 +631,10 @@ onMounted(() => {
           row-key="portId"
           table-id="performance-campisi"
           :loading="loading"
-          :height="260"
+          :height="240"
           :preference-loader="campisiPreference.preferenceLoader"
           :preference-saver="campisiPreference.preferenceSaver"
+          @row-click="onCampisiRowClick"
         />
       </div>
     </div>
@@ -735,7 +827,11 @@ onMounted(() => {
 .attr-tab-panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+}
+
+.attr-kpi {
+  margin-bottom: 2px;
 }
 
 .attr-chart-card {
@@ -746,7 +842,7 @@ onMounted(() => {
 }
 
 .attr-card-title {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   font-size: 13px;
   font-weight: 600;
 }

@@ -3,10 +3,12 @@ import { computed, onMounted, ref } from 'vue';
 import {
   FinanceChart,
   FinanceTable,
+  KpiMetricStrip,
   QueryFilterBar,
   useTablePreference,
   type FinanceChartOption,
   type FinanceTableColumn,
+  type KpiMetricItem,
 } from '@risk-platform/shared-ui';
 import {
   describeError,
@@ -34,78 +36,111 @@ const loadError = ref<string | null>(null);
 const summaryRows = ref<WinRateSummaryView[]>([]);
 const timeseries = ref<WinRateTimeseriesPoint[]>([]);
 const metrics = ref<WinRateMetricView[]>([]);
+const selectedDate = ref('');
 
 const summary = computed<WinRateSummaryView>(() => summaryRows.value[0] ?? {});
 
 function numberValue(value: unknown): number {
-  const parsed = Number(value ?? 0);
+  const parsed = Number(String(value ?? 0).replace(/,/g, ''));
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-const kpiCards = computed(() => [
-  {
-    key: 'return1m',
-    label: '近1月收益',
-    value: summary.value.portReturn1M ?? '-',
-    testid: 'winrate-kpi-return1m',
-  },
-  {
-    key: 'winrate1m',
-    label: '近1月胜率',
-    value: summary.value.winRate1M ?? '-',
-    testid: 'winrate-kpi-winrate1m',
-  },
-  {
-    key: 'nav',
-    label: '最新净值',
-    value: summary.value.nav ?? '-',
-    testid: 'winrate-kpi-nav',
-  },
-  {
-    key: 'sharpe',
-    label: '夏普比率(1月)',
-    value: summary.value.sharpe1M ?? '-',
-    testid: 'winrate-kpi-sharpe',
-  },
-  {
-    key: 'drawdown',
-    label: '最大回撤(1月)',
-    value: summary.value.maxDrawdown1M ?? '-',
-    testid: 'winrate-kpi-drawdown',
-  },
-]);
+function metricValue(value: unknown): string | number {
+  if (value === null || value === undefined || value === '') {
+    return '-';
+  }
+  return value as string | number;
+}
 
-const trendOption = computed<FinanceChartOption>(() => ({
-  tooltip: { trigger: 'axis' },
-  legend: { data: ['净值', '日收益率', '最大回撤'] },
-  grid: { left: 52, right: 24, top: 40, bottom: 32 },
-  xAxis: {
-    type: 'category',
-    boundaryGap: false,
-    data: timeseries.value.map((point) => String(point.validDate ?? '')),
-  },
-  yAxis: { type: 'value' },
-  series: [
+function onMetricRowClick(row: WinRateMetricView): void {
+  selectedDate.value = String(row.validDate ?? '');
+}
+
+const kpiCards = computed<KpiMetricItem[]>(() => {
+  const returnValue = numberValue(summary.value.portReturn1M);
+  const drawdownValue = numberValue(summary.value.maxDrawdown1M);
+  return [
     {
-      name: '净值',
-      type: 'line',
-      smooth: true,
-      data: timeseries.value.map((point) => numberValue(point.nav)),
+      key: 'return1m',
+      title: '近1月收益',
+      value: metricValue(summary.value.portReturn1M),
+      hint: '区间收益',
+      tone: returnValue >= 0 ? 'up' : 'down',
     },
     {
-      name: '日收益率',
-      type: 'line',
-      smooth: true,
-      data: timeseries.value.map((point) => numberValue(point.portReturn1D)),
+      key: 'winrate1m',
+      title: '近1月胜率',
+      value: metricValue(summary.value.winRate1M),
+      hint: '日胜率',
+      tone: 'down',
     },
     {
-      name: '最大回撤',
-      type: 'line',
-      smooth: true,
-      data: timeseries.value.map((point) => numberValue(point.maxDrawdown1M)),
+      key: 'nav',
+      title: '最新净值',
+      value: metricValue(summary.value.nav),
+      hint: '单位净值',
+      tone: 'primary',
     },
-  ],
-}));
+    {
+      key: 'sharpe',
+      title: '夏普比率(1月)',
+      value: metricValue(summary.value.sharpe1M),
+      hint: '风险调整后收益',
+      tone: numberValue(summary.value.sharpe1M) >= 0 ? 'up' : 'down',
+    },
+    {
+      key: 'drawdown',
+      title: '最大回撤(1月)',
+      value: metricValue(summary.value.maxDrawdown1M),
+      hint: drawdownValue > 0 ? '回撤风险' : '无回撤',
+      tone: 'warning',
+    },
+  ];
+});
+
+const trendOption = computed<FinanceChartOption>(() => {
+  const markLine = selectedDate.value
+    ? {
+        silent: true,
+        symbol: 'none',
+        lineStyle: { color: '#1f5eff', type: 'dashed', width: 1 },
+        label: { formatter: selectedDate.value, color: '#1f5eff', fontSize: 10 },
+        data: [{ xAxis: selectedDate.value }],
+      }
+    : undefined;
+  return {
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['净值', '日收益率', '最大回撤'] },
+    grid: { left: 52, right: 24, top: 40, bottom: 32 },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: timeseries.value.map((point) => String(point.validDate ?? '')),
+    },
+    yAxis: { type: 'value' },
+    series: [
+      {
+        name: '净值',
+        type: 'line',
+        smooth: true,
+        data: timeseries.value.map((point) => numberValue(point.nav)),
+        markLine,
+      },
+      {
+        name: '日收益率',
+        type: 'line',
+        smooth: true,
+        data: timeseries.value.map((point) => numberValue(point.portReturn1D)),
+      },
+      {
+        name: '最大回撤',
+        type: 'line',
+        smooth: true,
+        data: timeseries.value.map((point) => numberValue(point.maxDrawdown1M)),
+      },
+    ],
+  };
+});
 
 const metricColumns: FinanceTableColumn<WinRateMetricView>[] = [
   { key: 'validDate', title: '日期', width: 120, fixed: 'left', sortable: true },
@@ -262,21 +297,19 @@ onMounted(() => {
       </label>
     </QueryFilterBar>
 
-    <div class="perf-stat-grid">
-      <article
-        v-for="card in kpiCards"
-        :key="card.key"
-        class="perf-stat-card"
-        :data-testid="card.testid"
-      >
-        <span class="perf-stat-card__label">{{ card.label }}</span>
-        <strong class="perf-stat-card__value">{{ card.value }}</strong>
-      </article>
-    </div>
+    <KpiMetricStrip
+      class="perf-kpi"
+      :items="kpiCards"
+      :loading="loading"
+      :selectable="false"
+    />
 
     <div class="perf-chart-card" data-testid="winrate-trend-chart">
-      <div class="perf-card-title">净值 / 收益 / 回撤走势</div>
-      <FinanceChart :option="trendOption" :height="280" :loading="loading" />
+      <div class="perf-card-header">
+        <span class="perf-card-title">净值 / 收益 / 回撤走势</span>
+        <span v-if="selectedDate" class="perf-card-hint">已联动日期：{{ selectedDate }}</span>
+      </div>
+      <FinanceChart :option="trendOption" :height="260" :loading="loading" />
     </div>
 
     <div v-if="loadError" class="portal-alert portal-alert--error" data-testid="winrate-load-error">
@@ -293,6 +326,7 @@ onMounted(() => {
         :height="420"
         :preference-loader="metricPreference.preferenceLoader"
         :preference-saver="metricPreference.preferenceSaver"
+        @row-click="onMetricRowClick"
       />
     </div>
 
@@ -392,10 +426,27 @@ onMounted(() => {
   background: var(--fin-surface);
 }
 
+.perf-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
 .perf-card-title {
-  margin-bottom: 8px;
   font-size: 13px;
   font-weight: 600;
+}
+
+.perf-card-hint {
+  color: var(--fin-primary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-kpi {
+  margin-bottom: 2px;
 }
 
 .perf-pager {

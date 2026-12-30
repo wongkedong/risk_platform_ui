@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import {
+  DetailDrawer,
   FinanceTable,
   ImportExportBar,
   useTablePreference,
+  type DetailDrawerSection,
   type FinanceTableColumn,
 } from '@risk-platform/shared-ui';
 import {
@@ -37,9 +39,35 @@ const templates = ref<ReportTemplateView[]>([]);
 const cards = ref<ReportCardView[]>([]);
 
 // ------------------------------------------------------------------ safe preview
+const previewVisible = ref(false);
 const previewTitle = ref('');
 const previewSource = ref('');
+const previewMeta = ref({
+  kind: '',
+  id: '',
+  createUser: '',
+  createTime: '',
+  remark: '',
+});
 const safePreviewText = computed(() => toSafePreviewText(previewSource.value));
+
+const previewSections = computed<DetailDrawerSection[]>(() => {
+  const meta = previewMeta.value;
+  return [
+    {
+      key: 'meta',
+      title: '报告元信息',
+      fields: [
+        { label: '内容类型', value: meta.kind || '-' },
+        { label: '来源编号', value: meta.id || '-' },
+        { label: '创建人', value: meta.createUser || '-' },
+        { label: '创建时间', value: meta.createTime || '-' },
+        { label: '备注', value: meta.remark || '-' },
+        { label: '净化后字符数', value: safePreviewText.value.length },
+      ],
+    },
+  ];
+});
 
 // ------------------------------------------------------------------ comments drawer
 const commentVisible = ref(false);
@@ -117,18 +145,41 @@ async function loadAll(): Promise<void> {
 }
 
 function previewPanel(row: ReportPanelView): void {
+  previewVisible.value = true;
   previewTitle.value = `面板预览：${row.panelName ?? row.panelId ?? ''}`;
   previewSource.value = row.content ?? '';
+  previewMeta.value = {
+    kind: '报告面板',
+    id: String(row.panelId ?? '-'),
+    createUser: String(row.createUser ?? '-'),
+    createTime: String(row.createTime ?? '-'),
+    remark: String(row.panelType ?? '-'),
+  };
 }
 
 function previewHistory(row: ReportHistoryView): void {
+  previewVisible.value = true;
   previewTitle.value = `历史报告预览：${row.reportName ?? row.reportId ?? ''}`;
   previewSource.value = row.content ?? '';
+  previewMeta.value = {
+    kind: '历史报告快照',
+    id: String(row.reportId ?? '-'),
+    createUser: String(row.createUser ?? '-'),
+    createTime: String(row.createTime ?? '-'),
+    remark: String(row.remark ?? '-'),
+  };
 }
 
 function closePreview(): void {
+  previewVisible.value = false;
   previewTitle.value = '';
   previewSource.value = '';
+}
+
+function onPreviewModelChange(visible: boolean): void {
+  if (!visible) {
+    closePreview();
+  }
 }
 
 async function loadComments(): Promise<void> {
@@ -276,23 +327,34 @@ onMounted(() => {
       </div>
     </section>
 
-    <section v-if="previewTitle" class="rp-section" data-testid="report-preview">
-      <div class="rp-section__header">
-        <div class="rp-section__title">{{ previewTitle }}</div>
-        <button
-          type="button"
-          class="portal-button portal-button--small"
-          data-testid="close-report-preview"
-          @click="closePreview"
-        >
-          关闭预览
-        </button>
-      </div>
-      <div class="rp-preview__hint">
-        安全预览：仅展示经白名单净化后的纯文本内容，不执行任何脚本或事件属性。
-      </div>
-      <pre class="rp-preview__text" data-testid="report-preview-text">{{ safePreviewText }}</pre>
-    </section>
+    <div v-if="previewVisible" data-testid="report-preview">
+      <DetailDrawer
+        :model-value="previewVisible"
+        title="报告安全预览"
+        :entity-id="previewMeta.id"
+        :subtitle="previewTitle"
+        :status="'已净化'"
+        status-type="success"
+        :width="700"
+        :sections="previewSections"
+        @update:model-value="onPreviewModelChange"
+      >
+        <template #header-extra>
+          <button
+            type="button"
+            class="portal-button portal-button--small"
+            data-testid="close-report-preview"
+            @click="closePreview"
+          >
+            关闭预览
+          </button>
+        </template>
+        <div class="rp-preview__hint">
+          安全预览：仅展示经白名单净化后的纯文本内容，不执行任何脚本或事件属性。
+        </div>
+        <pre class="rp-preview__text" data-testid="report-preview-text">{{ safePreviewText }}</pre>
+      </DetailDrawer>
+    </div>
 
     <section class="rp-section">
       <div class="rp-section__header">
@@ -449,19 +511,23 @@ onMounted(() => {
 }
 
 .rp-preview__hint {
+  padding: 8px 10px;
+  border-left: 3px solid var(--fin-primary);
+  border-radius: var(--fin-radius-sm);
+  background: var(--fin-surface-muted);
   color: var(--fin-text-secondary);
   font-size: 12px;
 }
 
 .rp-preview__text {
   margin: 0;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid var(--fin-border);
   border-radius: var(--fin-radius-sm);
   background: var(--fin-bg);
   color: var(--fin-text);
-  font-family: var(--fin-font-family);
-  font-size: 13px;
+  font-family: var(--fin-font-mono);
+  font-size: 12.5px;
   line-height: 20px;
   white-space: pre-wrap;
   word-break: break-word;

@@ -17,6 +17,8 @@ export { default as FinanceChart } from './components/FinanceChart.vue';
 export { default as StatusTag } from './components/StatusTag.vue';
 export { default as DictSelect } from './components/DictSelect.vue';
 export { default as QueryFilterBar } from './components/QueryFilterBar.vue';
+export { default as KpiMetricStrip } from './components/KpiMetricStrip.vue';
+export { default as DetailDrawer } from './components/DetailDrawer.vue';
 export { default as ImportExportBar } from './components/ImportExportBar.vue';
 export type {
   ImportErrorRow,
@@ -30,6 +32,12 @@ export type {
   FinanceTablePreference,
   FinanceChartOption,
   StatusTagType,
+  KpiTrend,
+  KpiTone,
+  KpiMetricItem,
+  DetailDrawerField,
+  DetailDrawerSection,
   DictSelectValue,
 } from './components/FinanceTable.types';
+export type { DatePresetPayload } from './components/QueryFilterBar.vue';
 export type { DictItem } from './composables/useDict';

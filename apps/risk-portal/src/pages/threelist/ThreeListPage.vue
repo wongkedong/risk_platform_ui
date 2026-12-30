@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import {
+  DetailDrawer,
   FinanceTable,
   ImportExportBar,
   QueryFilterBar,
+  StatusTag,
   useDict,
   useTablePreference,
   type FinanceTableColumn,
+  type StatusTagType,
 } from '@risk-platform/shared-ui';
 import {
   activateThreeListBatch,
@@ -86,7 +89,7 @@ const logForm = reactive({
 
 const summaryColumns: FinanceTableColumn<ThreeListSummaryView>[] = [
   { key: 'customerId', title: '客户ID', width: 140, fixed: 'left', sortable: true },
-  { key: 'batch', title: '批次', width: 120 },
+  { key: 'batch', title: '批次', width: 120, fixed: 'left' },
   { key: 'riskLevel', title: '风险等级', width: 110 },
   { key: 'custerName', title: '客户名称', width: 200 },
   { key: 'groupCompany', title: '集团客户', width: 180 },
@@ -97,7 +100,7 @@ const summaryColumns: FinanceTableColumn<ThreeListSummaryView>[] = [
 
 const itemColumns: FinanceTableColumn<ThreeListItemView>[] = [
   { key: 'customerId', title: '客户ID', width: 130, fixed: 'left', sortable: true },
-  { key: 'secId', title: '资产代码', width: 140 },
+  { key: 'secId', title: '资产代码', width: 140, fixed: 'left' },
   { key: 'batch', title: '批次', width: 120 },
   { key: 'custerName', title: '客户名称', width: 180 },
   { key: 'lastPeriodBanlance', title: '上期末业务余额', width: 150, align: 'right' },
@@ -105,6 +108,76 @@ const itemColumns: FinanceTableColumn<ThreeListItemView>[] = [
   { key: 'department', title: '部门', width: 160 },
   { key: 'isSubmit', title: '提交标识', width: 100 },
 ];
+
+type ColumnGroupKey = 'core' | 'risk' | 'counterparty' | 'all';
+
+const columnGroupOptions: Array<{ key: ColumnGroupKey; label: string }> = [
+  { key: 'core', label: '核心概览' },
+  { key: 'risk', label: '风险评级' },
+  { key: 'counterparty', label: '交易对手与增信' },
+  { key: 'all', label: '全部列' },
+];
+
+const summaryGroupKeys: Record<Exclude<ColumnGroupKey, 'all'>, string[]> = {
+  core: ['customerId', 'batch', 'riskLevel', 'custerName', 'isSubmit'],
+  risk: ['customerId', 'batch', 'riskLevel', 'groupCompany'],
+  counterparty: ['customerId', 'batch', 'custerName', 'groupCompany', 'leadManagement', 'amountChange'],
+};
+
+const itemGroupKeys: Record<Exclude<ColumnGroupKey, 'all'>, string[]> = {
+  core: ['customerId', 'secId', 'batch', 'custerName', 'isSubmit'],
+  risk: ['customerId', 'secId', 'riskClass', 'department'],
+  counterparty: ['customerId', 'secId', 'custerName', 'lastPeriodBanlance', 'department'],
+};
+
+const activeColumnGroup = ref<ColumnGroupKey>('all');
+
+function buildVisibility(
+  columns: FinanceTableColumn<any>[],
+  keys: string[] | null,
+): Record<string, boolean> {
+  if (!keys) {
+    return {};
+  }
+  const visible = new Set(keys);
+  const state: Record<string, boolean> = {};
+  for (const column of columns) {
+    state[column.key] = visible.has(column.key);
+  }
+  return state;
+}
+
+const summaryColumnVisibility = computed(() =>
+  buildVisibility(
+    summaryColumns,
+    activeColumnGroup.value === 'all' ? null : summaryGroupKeys[activeColumnGroup.value],
+  ),
+);
+
+const itemColumnVisibility = computed(() =>
+  buildVisibility(
+    itemColumns,
+    activeColumnGroup.value === 'all' ? null : itemGroupKeys[activeColumnGroup.value],
+  ),
+);
+
+function selectColumnGroup(group: ColumnGroupKey): void {
+  activeColumnGroup.value = group;
+}
+
+function riskLevelTagType(value: unknown): StatusTagType {
+  const text = String(value ?? '');
+  if (text.includes('高') || text.includes('红')) {
+    return 'danger';
+  }
+  if (text.includes('中') || text.includes('关注') || text.includes('黄')) {
+    return 'warning';
+  }
+  if (text.includes('低') || text.includes('正常') || text.includes('绿')) {
+    return 'success';
+  }
+  return 'info';
+}
 
 const logColumns: FinanceTableColumn<ThreeListRiskLogView>[] = [
   { key: 'commentTime', title: '点评时间', width: 180, fixed: 'left', sortable: true },
@@ -267,6 +340,19 @@ async function openLogDrawer(): Promise<void> {
   logDrawerVisible.value = true;
   logError.value = null;
   await loadLogs();
+}
+
+async function openLogFromRow(row: Record<string, unknown>): Promise<void> {
+  if (activeTab.value === 'items') {
+    logForm.riskType = '1';
+    logForm.secId = String(row.secId ?? '');
+    logForm.customerId = String(row.customerId ?? '');
+  } else {
+    logForm.riskType = '0';
+    logForm.customerId = String(row.customerId ?? '');
+    logForm.secId = '';
+  }
+  await openLogDrawer();
 }
 
 async function loadLogs(): Promise<void> {
@@ -485,6 +571,21 @@ onMounted(() => {
       </label>
     </QueryFilterBar>
 
+    <div class="tl-column-groups" data-testid="threelist-column-groups">
+      <span class="tl-column-groups__label">字段分组</span>
+      <button
+        v-for="option in columnGroupOptions"
+        :key="option.key"
+        type="button"
+        class="portal-button portal-button--small"
+        :class="{ 'portal-button--primary': activeColumnGroup === option.key }"
+        :data-testid="`threelist-column-group-${option.key}`"
+        @click="selectColumnGroup(option.key)"
+      >
+        {{ option.label }}
+      </button>
+    </div>
+
     <template v-if="activeTab === 'summary'">
       <div
         v-if="summaryError"
@@ -501,9 +602,26 @@ onMounted(() => {
           table-id="threelist-summary"
           :loading="summaryLoading"
           :height="420"
+          :column-visibility="summaryColumnVisibility"
           :preference-loader="summaryPreference.preferenceLoader"
           :preference-saver="summaryPreference.preferenceSaver"
-        />
+          @row-click="openLogFromRow"
+        >
+          <template #cell-riskLevel="{ row }">
+            <StatusTag
+              :value="row.riskLevel"
+              :label="String(row.riskLevel ?? '-')"
+              :type="riskLevelTagType(row.riskLevel)"
+            />
+          </template>
+          <template #cell-isSubmit="{ row }">
+            <StatusTag
+              :value="row.isSubmit"
+              :label="row.isSubmit === '1' ? '已提交' : '未提交'"
+              :type="row.isSubmit === '1' ? 'success' : 'info'"
+            />
+          </template>
+        </FinanceTable>
       </div>
       <div class="tl-pager" data-testid="threelist-summary-pager">
         <span>共 {{ summaryTotal }} 条，第 {{ summaryPage }} 页</span>
@@ -542,9 +660,19 @@ onMounted(() => {
           table-id="threelist-items"
           :loading="itemLoading"
           :height="420"
+          :column-visibility="itemColumnVisibility"
           :preference-loader="itemPreference.preferenceLoader"
           :preference-saver="itemPreference.preferenceSaver"
-        />
+          @row-click="openLogFromRow"
+        >
+          <template #cell-isSubmit="{ row }">
+            <StatusTag
+              :value="row.isSubmit"
+              :label="row.isSubmit === '1' ? '已提交' : '未提交'"
+              :type="row.isSubmit === '1' ? 'success' : 'info'"
+            />
+          </template>
+        </FinanceTable>
       </div>
       <div class="tl-pager" data-testid="threelist-items-pager">
         <span>共 {{ itemTotal }} 条，第 {{ itemPage }} 页</span>
@@ -571,15 +699,16 @@ onMounted(() => {
       </div>
     </template>
 
-    <div
-      v-if="logDrawerVisible"
-      class="portal-drawer-overlay"
-      data-testid="threelist-log-drawer-overlay"
-      @click.self="logDrawerVisible = false"
-    >
-      <aside class="portal-drawer portal-drawer--wide" data-testid="threelist-log-drawer">
-        <div class="portal-drawer__header">
-          <h3>三单风险日志</h3>
+    <div v-if="logDrawerVisible" data-testid="threelist-log-drawer">
+      <DetailDrawer
+        :model-value="logDrawerVisible"
+        title="三单风险日志"
+        :entity-id="logForm.customerId || logForm.secId || 'ALL'"
+        subtitle="批注与风险点评"
+        :width="880"
+        @update:model-value="logDrawerVisible = $event"
+      >
+        <template #header-extra>
           <button
             type="button"
             class="portal-button portal-button--ghost portal-button--small"
@@ -588,87 +717,85 @@ onMounted(() => {
           >
             关闭
           </button>
-        </div>
-        <div class="portal-drawer__body">
-          <div class="tl-log-form">
-            <div class="portal-field">
-              <label>风险类型</label>
-              <select
-                v-model="logForm.riskType"
-                class="portal-input"
-                data-testid="threelist-log-riskType"
-              >
-                <option value="0">0 - 汇总</option>
-                <option value="1">1 - 明细</option>
-              </select>
-            </div>
-            <div class="portal-field">
-              <label>客户ID</label>
-              <input
-                v-model="logForm.customerId"
-                class="portal-input"
-                data-testid="threelist-log-customerId"
-              />
-            </div>
-            <div class="portal-field">
-              <label>资产代码</label>
-              <input
-                v-model="logForm.secId"
-                class="portal-input"
-                data-testid="threelist-log-secId"
-              />
-            </div>
-            <div class="portal-field">
-              <label>预警等级</label>
-              <select
-                v-model="logForm.warnLevel"
-                class="portal-input"
-                data-testid="threelist-log-warnLevel"
-              >
-                <option v-for="item in warnLevelOptions" :key="item.code" :value="item.code">
-                  {{ item.label }}
-                </option>
-                <option value="HIGH">HIGH</option>
-                <option value="LOW">LOW</option>
-              </select>
-            </div>
-            <div class="portal-field tl-log-form__full">
-              <label>点评内容</label>
-              <input
-                v-model="logForm.commentMsg"
-                class="portal-input"
-                data-testid="threelist-log-comment"
-              />
-            </div>
-            <button
-              type="button"
-              class="portal-button portal-button--primary"
-              :disabled="logSaving"
-              data-testid="submit-threelist-risk-log"
-              @click="submitLog"
+        </template>
+        <div class="tl-log-form">
+          <div class="portal-field">
+            <label>风险类型</label>
+            <select
+              v-model="logForm.riskType"
+              class="portal-input"
+              data-testid="threelist-log-riskType"
             >
-              {{ logSaving ? '提交中…' : '新增风险日志' }}
-            </button>
+              <option value="0">0 - 汇总</option>
+              <option value="1">1 - 明细</option>
+            </select>
           </div>
-          <div
-            v-if="logError"
-            class="portal-alert portal-alert--error"
-            data-testid="threelist-log-error"
-          >
-            {{ logError }}
-          </div>
-          <div data-testid="threelist-log-table">
-            <FinanceTable
-              :columns="logColumns"
-              :data="logRows"
-              row-key="commentMsg"
-              table-id="threelist-logs"
-              :loading="logLoading"
-              :height="320"
+          <div class="portal-field">
+            <label>客户ID</label>
+            <input
+              v-model="logForm.customerId"
+              class="portal-input"
+              data-testid="threelist-log-customerId"
             />
           </div>
+          <div class="portal-field">
+            <label>资产代码</label>
+            <input
+              v-model="logForm.secId"
+              class="portal-input"
+              data-testid="threelist-log-secId"
+            />
+          </div>
+          <div class="portal-field">
+            <label>预警等级</label>
+            <select
+              v-model="logForm.warnLevel"
+              class="portal-input"
+              data-testid="threelist-log-warnLevel"
+            >
+              <option v-for="item in warnLevelOptions" :key="item.code" :value="item.code">
+                {{ item.label }}
+              </option>
+              <option value="HIGH">HIGH</option>
+              <option value="LOW">LOW</option>
+            </select>
+          </div>
+          <div class="portal-field tl-log-form__full">
+            <label>点评内容</label>
+            <input
+              v-model="logForm.commentMsg"
+              class="portal-input"
+              data-testid="threelist-log-comment"
+            />
+          </div>
+          <button
+            type="button"
+            class="portal-button portal-button--primary"
+            :disabled="logSaving"
+            data-testid="submit-threelist-risk-log"
+            @click="submitLog"
+          >
+            {{ logSaving ? '提交中…' : '新增风险日志' }}
+          </button>
         </div>
-      </aside>
+        <div
+          v-if="logError"
+          class="portal-alert portal-alert--error"
+          data-testid="threelist-log-error"
+        >
+          {{ logError }}
+        </div>
+        <div data-testid="threelist-log-table">
+          <FinanceTable
+            :columns="logColumns"
+            :data="logRows"
+            row-key="commentMsg"
+            table-id="threelist-logs"
+            :loading="logLoading"
+            :height="320"
+          />
+        </div>
+      </DetailDrawer>
     </div>
   </section>
 </template>
@@ -717,6 +844,24 @@ onMounted(() => {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.tl-column-groups {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius);
+  background: var(--fin-surface-muted);
+}
+
+.tl-column-groups__label {
+  margin-right: 4px;
+  color: var(--fin-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .tl-tabs {

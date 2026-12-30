@@ -3,9 +3,11 @@ import { onMounted, reactive, ref } from 'vue';
 import {
   FinanceTable,
   QueryFilterBar,
+  StatusTag,
   useDict,
   useTablePreference,
   type FinanceTableColumn,
+  type StatusTagType,
 } from '@risk-platform/shared-ui';
 import {
   bindPortfolioIndicator,
@@ -143,6 +145,26 @@ const specificColumns: FinanceTableColumn<SpecificAssetView>[] = [
   { key: 'isFlowLimited', title: '是否限流', width: 100 },
   { key: 'actions', title: '操作', width: 100, fixed: 'right', sortable: false },
 ];
+
+function statusTagType(value: string | null | undefined): StatusTagType {
+  const normalized = String(value ?? '').trim().toUpperCase();
+  if (['E', 'ENABLED', 'ACTIVE', '是', 'SUCCESS'].includes(normalized)) {
+    return 'success';
+  }
+  if (['WARN', 'WARNING'].includes(normalized)) {
+    return 'warning';
+  }
+  if (['FOUL', 'VIOLATION', 'ERROR', 'FAILED'].includes(normalized)) {
+    return 'danger';
+  }
+  return 'info';
+}
+
+function enabledLabel(value: string | null | undefined): string {
+  return String(value ?? '').trim().toUpperCase() === '是' || String(value ?? '').toUpperCase() === 'Y'
+    ? '启用'
+    : '停用';
+}
 
 async function loadIndicators(): Promise<void> {
   indicatorLoading.value = true;
@@ -527,6 +549,20 @@ onMounted(() => {
         :preference-loader="indicatorPreference.preferenceLoader"
         :preference-saver="indicatorPreference.preferenceSaver"
       >
+        <template #cell-isEnabled="{ row }">
+          <StatusTag
+            :value="row.isEnabled"
+            :label="enabledLabel(row.isEnabled)"
+            :type="statusTagType(row.isEnabled)"
+          />
+        </template>
+        <template #cell-status="{ row }">
+          <StatusTag
+            :value="row.status"
+            :label="row.status ? String(row.status) : '未知'"
+            :type="statusTagType(row.status)"
+          />
+        </template>
         <template #cell-actions="{ row }">
           <button
             type="button"
@@ -934,9 +970,35 @@ onMounted(() => {
 }
 
 .mon-tabs {
-  display: flex;
+  display: inline-flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 3px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius);
+  background: var(--fin-surface-muted);
+}
+
+.mon-tabs .portal-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--fin-text-secondary);
+}
+
+.mon-tabs .portal-button:hover:not(:disabled) {
+  color: var(--fin-text);
+  border-color: transparent;
+  background: var(--fin-surface);
+}
+
+.mon-tabs .portal-button--primary {
+  border-color: var(--fin-border);
+  background: var(--fin-surface);
+  color: var(--fin-primary);
+  font-weight: 600;
+  box-shadow: var(--fin-shadow-sm);
 }
 
 .mon-filter-field {

@@ -694,53 +694,66 @@ onMounted(() => {
           <div v-if="scenarioError" class="portal-alert portal-alert--error" data-testid="scenario-error">
             {{ scenarioError }}
           </div>
-          <div class="st-form-grid">
-            <label class="st-filter-field">
-              <span>情景编码</span>
-              <input
-                v-model="scenarioForm.scenarioCode"
-                class="portal-input"
-                type="text"
-                data-testid="scenario-code"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>情景名称</span>
-              <input
-                v-model="scenarioForm.scenarioName"
-                class="portal-input"
-                type="text"
-                data-testid="scenario-name"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>情景类型</span>
-              <select
-                v-model="scenarioForm.scenarioType"
-                class="portal-input"
-                data-testid="scenario-type"
-              >
-                <option v-for="item in scenarioTypes" :key="item.value" :value="item.value">
-                  {{ item.label }}（{{ item.value }}）
-                </option>
-              </select>
-            </label>
-            <label class="st-filter-field">
-              <span>冲击参数（{{ shockUnitForType(scenarioForm.scenarioType) }}）</span>
-              <input
-                v-model="scenarioForm.shockValue"
-                class="portal-input"
-                type="number"
-                data-testid="scenario-shock-value"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>状态</span>
-              <select v-model="scenarioForm.status" class="portal-input" data-testid="scenario-status">
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="INACTIVE">INACTIVE</option>
-              </select>
-            </label>
+          <div class="st-form-card" data-testid="scenario-basic-card">
+            <div class="st-form-card__title">情景基础信息</div>
+            <div class="st-form-grid">
+              <label class="st-filter-field">
+                <span>情景编码</span>
+                <input
+                  v-model="scenarioForm.scenarioCode"
+                  class="portal-input"
+                  type="text"
+                  data-testid="scenario-code"
+                />
+              </label>
+              <label class="st-filter-field">
+                <span>情景名称</span>
+                <input
+                  v-model="scenarioForm.scenarioName"
+                  class="portal-input"
+                  type="text"
+                  data-testid="scenario-name"
+                />
+              </label>
+              <label class="st-filter-field">
+                <span>情景类型</span>
+                <select
+                  v-model="scenarioForm.scenarioType"
+                  class="portal-input"
+                  data-testid="scenario-type"
+                >
+                  <option v-for="item in scenarioTypes" :key="item.value" :value="item.value">
+                    {{ item.label }}（{{ item.value }}）
+                  </option>
+                </select>
+              </label>
+              <label class="st-filter-field">
+                <span>状态</span>
+                <select v-model="scenarioForm.status" class="portal-input" data-testid="scenario-status">
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="INACTIVE">INACTIVE</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="st-form-card" data-testid="scenario-shock-card">
+            <div class="st-form-card__title">冲击参数</div>
+            <div class="st-form-card__hint">
+              当前冲击维度：{{ shockKeyForType(scenarioForm.scenarioType) }}（单位：{{
+                shockUnitForType(scenarioForm.scenarioType)
+              }}）
+            </div>
+            <div class="st-form-grid">
+              <label class="st-filter-field">
+                <span>冲击参数（{{ shockUnitForType(scenarioForm.scenarioType) }}）</span>
+                <input
+                  v-model="scenarioForm.shockValue"
+                  class="portal-input"
+                  type="number"
+                  data-testid="scenario-shock-value"
+                />
+              </label>
+            </div>
           </div>
           <div class="st-form-actions">
             <button
@@ -779,60 +792,73 @@ onMounted(() => {
           <div v-if="templateError" class="portal-alert portal-alert--error" data-testid="template-error">
             {{ templateError }}
           </div>
-          <div class="st-form-grid">
-            <label class="st-filter-field">
-              <span>模板编码</span>
-              <input
-                v-model="templateForm.templateCode"
-                class="portal-input"
-                type="text"
-                data-testid="template-code"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>模板名称</span>
-              <input
-                v-model="templateForm.templateName"
-                class="portal-input"
-                type="text"
-                data-testid="template-name"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>绑定情景 ID（逗号分隔）</span>
-              <input
-                v-model="templateForm.scenarioIdsText"
-                class="portal-input"
-                type="text"
-                data-testid="template-scenario-ids"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>输出指标（逗号分隔）</span>
-              <input
-                v-model="templateForm.outputIndicatorsText"
-                class="portal-input"
-                type="text"
-                data-testid="template-indicators"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>组合范围（逗号分隔）</span>
-              <input
-                v-model="templateForm.portIdsText"
-                class="portal-input"
-                type="text"
-                data-testid="template-port-ids"
-              />
-            </label>
-            <label class="st-filter-field st-checkbox-field">
-              <span>设为默认模板</span>
-              <input
-                v-model="templateForm.isDefault"
-                type="checkbox"
-                data-testid="template-default"
-              />
-            </label>
+          <div class="st-form-card" data-testid="template-basic-card">
+            <div class="st-form-card__title">模板基础信息</div>
+            <div class="st-form-grid">
+              <label class="st-filter-field">
+                <span>模板编码</span>
+                <input
+                  v-model="templateForm.templateCode"
+                  class="portal-input"
+                  type="text"
+                  data-testid="template-code"
+                />
+              </label>
+              <label class="st-filter-field">
+                <span>模板名称</span>
+                <input
+                  v-model="templateForm.templateName"
+                  class="portal-input"
+                  type="text"
+                  data-testid="template-name"
+                />
+              </label>
+              <label class="st-filter-field st-checkbox-field">
+                <span>设为默认模板</span>
+                <input
+                  v-model="templateForm.isDefault"
+                  type="checkbox"
+                  data-testid="template-default"
+                />
+              </label>
+            </div>
+          </div>
+          <div class="st-form-card" data-testid="template-scope-card">
+            <div class="st-form-card__title">情景绑定与组合范围</div>
+            <div class="st-form-grid">
+              <label class="st-filter-field">
+                <span>绑定情景 ID（逗号分隔）</span>
+                <input
+                  v-model="templateForm.scenarioIdsText"
+                  class="portal-input"
+                  type="text"
+                  data-testid="template-scenario-ids"
+                />
+              </label>
+              <label class="st-filter-field">
+                <span>组合范围（逗号分隔）</span>
+                <input
+                  v-model="templateForm.portIdsText"
+                  class="portal-input"
+                  type="text"
+                  data-testid="template-port-ids"
+                />
+              </label>
+            </div>
+          </div>
+          <div class="st-form-card" data-testid="template-output-card">
+            <div class="st-form-card__title">输出指标</div>
+            <div class="st-form-grid">
+              <label class="st-filter-field">
+                <span>输出指标（逗号分隔）</span>
+                <input
+                  v-model="templateForm.outputIndicatorsText"
+                  class="portal-input"
+                  type="text"
+                  data-testid="template-indicators"
+                />
+              </label>
+            </div>
           </div>
           <div class="st-form-actions">
             <button
@@ -871,52 +897,60 @@ onMounted(() => {
           <div v-if="liquidityError" class="portal-alert portal-alert--error" data-testid="liquidity-error">
             {{ liquidityError }}
           </div>
-          <div class="st-form-grid">
-            <label class="st-filter-field">
-              <span>资产大类</span>
-              <input
-                v-model="liquidityForm.assetClass"
-                class="portal-input"
-                type="text"
-                data-testid="liquidity-asset-class"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>期限档位</span>
-              <input
-                v-model="liquidityForm.termBucket"
-                class="portal-input"
-                type="text"
-                data-testid="liquidity-term-bucket"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>折算系数</span>
-              <input
-                v-model="liquidityForm.conversionCoeff"
-                class="portal-input"
-                type="text"
-                data-testid="liquidity-conversion-coeff"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>赎回冲击率</span>
-              <input
-                v-model="liquidityForm.redemptionShockRate"
-                class="portal-input"
-                type="text"
-                data-testid="liquidity-redemption-rate"
-              />
-            </label>
-            <label class="st-filter-field">
-              <span>生效日期</span>
-              <input
-                v-model="liquidityForm.effectiveDate"
-                class="portal-input"
-                type="date"
-                data-testid="liquidity-effective-date"
-              />
-            </label>
+          <div class="st-form-card" data-testid="liquidity-asset-card">
+            <div class="st-form-card__title">资产分类</div>
+            <div class="st-form-grid">
+              <label class="st-filter-field">
+                <span>资产大类</span>
+                <input
+                  v-model="liquidityForm.assetClass"
+                  class="portal-input"
+                  type="text"
+                  data-testid="liquidity-asset-class"
+                />
+              </label>
+              <label class="st-filter-field">
+                <span>期限档位</span>
+                <input
+                  v-model="liquidityForm.termBucket"
+                  class="portal-input"
+                  type="text"
+                  data-testid="liquidity-term-bucket"
+                />
+              </label>
+            </div>
+          </div>
+          <div class="st-form-card" data-testid="liquidity-param-card">
+            <div class="st-form-card__title">折算与冲击参数</div>
+            <div class="st-form-grid">
+              <label class="st-filter-field">
+                <span>折算系数</span>
+                <input
+                  v-model="liquidityForm.conversionCoeff"
+                  class="portal-input"
+                  type="text"
+                  data-testid="liquidity-conversion-coeff"
+                />
+              </label>
+              <label class="st-filter-field">
+                <span>赎回冲击率</span>
+                <input
+                  v-model="liquidityForm.redemptionShockRate"
+                  class="portal-input"
+                  type="text"
+                  data-testid="liquidity-redemption-rate"
+                />
+              </label>
+              <label class="st-filter-field">
+                <span>生效日期</span>
+                <input
+                  v-model="liquidityForm.effectiveDate"
+                  class="portal-input"
+                  type="date"
+                  data-testid="liquidity-effective-date"
+                />
+              </label>
+            </div>
           </div>
           <div class="st-form-actions">
             <button
@@ -991,6 +1025,36 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.st-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius);
+  background: var(--fin-surface-muted);
+}
+
+.st-form-card + .st-form-card {
+  margin-top: 10px;
+}
+
+.st-form-card__title {
+  color: var(--fin-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.st-form-card__hint {
+  color: var(--fin-text-disabled);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-form-card .portal-field {
+  margin-bottom: 0;
 }
 
 .st-checkbox-field {

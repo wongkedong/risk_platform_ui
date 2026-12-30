@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import {
+  DetailDrawer,
   FinanceTable,
   ImportExportBar,
+  KpiMetricStrip,
   QueryFilterBar,
   useTablePreference,
+  type DetailDrawerSection,
   type FinanceTableColumn,
+  type KpiMetricItem,
+  type StatusTagType,
 } from '@risk-platform/shared-ui';
 import {
   createPortfolio,
@@ -34,6 +39,113 @@ const loading = ref(false);
 const loadError = ref<string | null>(null);
 
 const integrationEnabled = computed(() => authStore.isModuleEnabled('integration'));
+
+const detailVisible = ref(false);
+const detailRow = ref<PortfolioView | null>(null);
+
+function riskScore(level: string | null | undefined): number {
+  const matched = /\d+/.exec(level ?? '');
+  return matched ? Number(matched[0]) : 0;
+}
+
+const highRiskCount = computed(() => rows.value.filter((row) => riskScore(row.riskLevel) >= 3).length);
+
+const kpiItems = computed<KpiMetricItem[]>(() => {
+  const types = new Set(rows.value.map((row) => row.portType).filter(Boolean));
+  const managerNames = new Set(
+    rows.value
+      .flatMap((row) => String(row.managers ?? '').split(/[,，、/]/))
+      .map((name) => name.trim())
+      .filter(Boolean),
+  );
+  return [
+    {
+      key: 'total',
+      title: '组合总数',
+      value: total.value,
+      unit: '只',
+      hint: '当前筛选条件',
+      tone: 'primary',
+    },
+    {
+      key: 'page',
+      title: '本页组合',
+      value: rows.value.length,
+      unit: '只',
+      hint: `第 ${page.value} 页`,
+    },
+    {
+      key: 'types',
+      title: '组合类型',
+      value: types.size,
+      unit: '类',
+      hint: '本页覆盖类型',
+    },
+    {
+      key: 'managers',
+      title: '在管基金经理',
+      value: managerNames.size,
+      unit: '人',
+      hint: '本页去重统计',
+    },
+    {
+      key: 'highRisk',
+      title: '中高风险组合',
+      value: highRiskCount.value,
+      unit: '只',
+      hint: 'PR3 及以上',
+      tone: highRiskCount.value > 0 ? 'warning' : 'default',
+    },
+  ];
+});
+
+const detailStatusType = computed<StatusTagType>(() => {
+  const score = riskScore(detailRow.value?.riskLevel);
+  if (score >= 4) {
+    return 'danger';
+  }
+  if (score === 3) {
+    return 'warning';
+  }
+  if (score > 0) {
+    return 'success';
+  }
+  return 'info';
+});
+
+const detailSections = computed<DetailDrawerSection[]>(() => {
+  const row = detailRow.value;
+  if (!row) {
+    return [];
+  }
+  return [
+    {
+      key: 'basic',
+      title: '基础属性',
+      fields: [
+        { label: '组合代码', value: row.portId },
+        { label: '组合名称', value: row.portName ?? '-' },
+        { label: '组合类型', value: row.portType ?? '-' },
+        { label: '投资类型', value: row.investType ?? '-' },
+        { label: '币种', value: row.ccy ?? '-' },
+        { label: '风险等级', value: row.riskLevel ?? '-' },
+        { label: '基金经理', value: row.managers ?? '-' },
+        { label: '助理经理', value: joinList(row.assistManagers) || '-' },
+        { label: '成立日期', value: row.startDate ?? '-' },
+        { label: '到期日期', value: row.endDate ?? '-' },
+        { label: '估值日期', value: row.vdate ?? '-' },
+        { label: '约定基准', value: row.conBenchmark ?? '-' },
+        { label: '初始净资产', value: row.initNetAsset ?? '-' },
+        { label: '托管/SPV', value: row.spvInRategy ?? '-' },
+      ],
+    },
+  ];
+});
+
+function openDetail(row: PortfolioView): void {
+  detailRow.value = row;
+  detailVisible.value = true;
+}
 
 interface PortfolioForm {
   portId: string;
@@ -318,6 +430,14 @@ onMounted(() => {
       </div>
     </header>
 
+    <KpiMetricStrip
+      class="md-kpi"
+      :items="kpiItems"
+      :loading="loading"
+      :selectable="false"
+      data-testid="portfolio-kpi-strip"
+    />
+
     <QueryFilterBar :loading="loading" :active-count="keyword || bizDate ? 2 : 0" @search="onSearch" @reset="onReset">
       <label class="md-filter-field">
         <span>关键字</span>
@@ -358,6 +478,7 @@ onMounted(() => {
       :height="460"
       :preference-loader="tablePreference.preferenceLoader"
       :preference-saver="tablePreference.preferenceSaver"
+      @row-click="openDetail"
     >
       <template #cell-actions="{ row }">
         <div class="md-row-actions">
@@ -442,6 +563,48 @@ onMounted(() => {
         </button>
       </div>
     </div>
+
+    <DetailDrawer
+      :model-value="detailVisible"
+      title="组合详情"
+      :entity-id="detailRow?.portId ?? ''"
+      :subtitle="detailRow?.portName ?? ''"
+      :status="detailRow?.riskLevel ?? null"
+      :status-label="detailRow?.riskLevel ? `风险等级 ${detailRow.riskLevel}` : ''"
+      :status-type="detailStatusType"
+      :width="600"
+      :sections="detailSections"
+      @update:model-value="detailVisible = $event"
+    >
+      <section class="md-detail-tags" data-testid="portfolio-detail-tags">
+        <div class="md-detail-tag-row">
+          <span class="md-detail-tag-row__label">代销机构</span>
+          <div class="md-detail-tag-row__items">
+            <span v-if="!detailRow?.agency?.length" class="md-detail-tag-empty">暂无代销机构</span>
+            <span
+              v-for="item in detailRow?.agency ?? []"
+              :key="`agency-${item}`"
+              class="portal-tag"
+            >
+              {{ item }}
+            </span>
+          </div>
+        </div>
+        <div class="md-detail-tag-row">
+          <span class="md-detail-tag-row__label">销售区域</span>
+          <div class="md-detail-tag-row__items">
+            <span v-if="!detailRow?.saleArea?.length" class="md-detail-tag-empty">暂无销售区域</span>
+            <span
+              v-for="item in detailRow?.saleArea ?? []"
+              :key="`sale-${item}`"
+              class="portal-tag"
+            >
+              {{ item }}
+            </span>
+          </div>
+        </div>
+      </section>
+    </DetailDrawer>
 
     <div
       v-if="drawerVisible"
@@ -635,5 +798,45 @@ onMounted(() => {
 
 .md-form-grid .portal-field {
   margin-bottom: 0;
+}
+
+.md-kpi {
+  margin-bottom: 2px;
+}
+
+.md-detail-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius);
+  background: var(--fin-surface);
+}
+
+.md-detail-tag-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.md-detail-tag-row__label {
+  flex: 0 0 72px;
+  color: var(--fin-text-secondary);
+  font-size: 12px;
+  line-height: 22px;
+}
+
+.md-detail-tag-row__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.md-detail-tag-empty {
+  color: var(--fin-text-disabled);
+  font-size: 12px;
+  line-height: 22px;
 }
 </style>

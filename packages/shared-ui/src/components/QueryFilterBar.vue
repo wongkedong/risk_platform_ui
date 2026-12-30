@@ -1,6 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 
+export interface DatePresetPayload {
+  key: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+}
+
+const DATE_PRESETS: Array<{ key: string; label: string }> = [
+  { key: 'today', label: '当日' },
+  { key: 'last7', label: '近7日' },
+  { key: 'last30', label: '近30日' },
+  { key: 'ytd', label: '年初至今' },
+];
+
 const props = withDefaults(
   defineProps<{
     title?: string;
@@ -10,6 +24,8 @@ const props = withDefaults(
     activeCount?: number;
     loading?: boolean;
     showDefaultActions?: boolean;
+    showDatePresets?: boolean;
+    datePreset?: string;
     searchText?: string;
     resetText?: string;
     expandText?: string;
@@ -22,6 +38,7 @@ const props = withDefaults(
     activeCount: 0,
     loading: false,
     showDefaultActions: true,
+    showDatePresets: true,
     searchText: '查询',
     resetText: '重置',
     expandText: '展开筛选',
@@ -34,9 +51,53 @@ const emit = defineEmits<{
   (e: 'reset'): void;
   (e: 'update:collapsed', value: boolean): void;
   (e: 'toggle', value: boolean): void;
+  (e: 'update:datePreset', value: string): void;
+  (e: 'preset-change', value: DatePresetPayload): void;
 }>();
 
 const innerCollapsed = ref(props.collapsed ?? props.defaultCollapsed);
+const activePreset = ref(props.datePreset ?? '');
+
+watch(
+  () => props.datePreset,
+  (next) => {
+    if (next !== undefined) {
+      activePreset.value = next;
+    }
+  },
+);
+
+function formatDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function buildPreset(key: string, label: string): DatePresetPayload {
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  if (key === 'last7') {
+    start.setDate(start.getDate() - 6);
+  } else if (key === 'last30') {
+    start.setDate(start.getDate() - 29);
+  } else if (key === 'ytd') {
+    start.setMonth(0, 1);
+  }
+  return {
+    key,
+    label,
+    startDate: formatDate(start),
+    endDate: formatDate(end),
+  };
+}
+
+function applyDatePreset(preset: { key: string; label: string }): void {
+  activePreset.value = preset.key;
+  emit('update:datePreset', preset.key);
+  emit('preset-change', buildPreset(preset.key, preset.label));
+}
 
 watch(
   () => props.collapsed,
@@ -107,6 +168,24 @@ function onReset(): void {
       class="fin-filter-bar__body"
       data-testid="query-filter-body"
     >
+      <div
+        v-if="showDatePresets"
+        class="fin-filter-bar__presets"
+        data-testid="query-filter-date-presets"
+      >
+        <span class="fin-filter-bar__presets-label">快捷日期</span>
+        <button
+          v-for="preset in DATE_PRESETS"
+          :key="preset.key"
+          type="button"
+          class="fin-filter-bar__preset"
+          :class="{ 'fin-filter-bar__preset--active': activePreset === preset.key }"
+          :data-testid="`date-preset-${preset.key}`"
+          @click="applyDatePreset(preset)"
+        >
+          {{ preset.label }}
+        </button>
+      </div>
       <div class="fin-filter-bar__fields">
         <slot />
       </div>
@@ -198,6 +277,43 @@ function onReset(): void {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
+}
+
+.fin-filter-bar__presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.fin-filter-bar__presets-label {
+  margin-right: 2px;
+  color: var(--fin-text-secondary);
+  font-size: 11px;
+}
+
+.fin-filter-bar__preset {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius-sm);
+  background: var(--fin-surface-muted);
+  color: var(--fin-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fin-filter-bar__preset:hover {
+  border-color: var(--fin-primary);
+  color: var(--fin-primary);
+}
+
+.fin-filter-bar__preset--active {
+  border-color: var(--fin-primary);
+  background: var(--fin-primary-soft);
+  color: var(--fin-primary);
+  font-weight: 600;
 }
 
 .fin-filter-bar__actions {

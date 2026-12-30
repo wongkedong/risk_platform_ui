@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import {
+  DetailDrawer,
   FinanceTable,
+  KpiMetricStrip,
   QueryFilterBar,
   useTablePreference,
+  type DetailDrawerSection,
   type FinanceTableColumn,
+  type KpiMetricItem,
 } from '@risk-platform/shared-ui';
 import {
   addAssetRedemption,
@@ -83,6 +87,112 @@ const deleting = ref(false);
 const deleteError = ref<ErrorDisplay | null>(null);
 
 const redemptionAsset = ref<AssetView | null>(null);
+
+const assetDetailVisible = ref(false);
+const assetDetailRow = ref<AssetView | null>(null);
+const assetDetailRedemptions = ref<RedemptionRow[]>([]);
+const assetDetailLoading = ref(false);
+
+const kpiItems = computed<KpiMetricItem[]>(() => {
+  const types = new Set(rows.value.map((row) => row.secType).filter(Boolean));
+  const markets = new Set(rows.value.map((row) => row.tradeMarket).filter(Boolean));
+  const ratedCount = rows.value.filter((row) => Boolean(row.riskRating)).length;
+  return [
+    {
+      key: 'total',
+      title: '标的总数',
+      value: total.value,
+      unit: '只',
+      hint: '当前筛选条件',
+      tone: 'primary',
+    },
+    {
+      key: 'page',
+      title: '本页标的',
+      value: rows.value.length,
+      unit: '只',
+      hint: `第 ${page.value} 页`,
+    },
+    {
+      key: 'types',
+      title: '标的类型',
+      value: types.size,
+      unit: '类',
+      hint: '本页覆盖类型',
+    },
+    {
+      key: 'markets',
+      title: '交易市场',
+      value: markets.size,
+      unit: '个',
+      hint: '本页去重统计',
+    },
+    {
+      key: 'rated',
+      title: '已评级标的',
+      value: ratedCount,
+      unit: '只',
+      hint: '含风险评级',
+      tone: ratedCount === rows.value.length && rows.value.length > 0 ? 'down' : 'default',
+    },
+  ];
+});
+
+const assetDetailSections = computed<DetailDrawerSection[]>(() => {
+  const row = assetDetailRow.value;
+  if (!row) {
+    return [];
+  }
+  const firstRedemption = assetDetailRedemptions.value[0];
+  return [
+    {
+      key: 'basic',
+      title: '基础属性',
+      fields: [
+        { label: '标的代码', value: row.secId },
+        { label: '标的名称', value: row.secName ?? '-' },
+        { label: '标的简称', value: row.secAbbr ?? '-' },
+        { label: '标的类型', value: row.secType ?? '-' },
+        { label: '二级类型', value: row.secType2 ?? '-' },
+        { label: '币种', value: row.ccy ?? '-' },
+        { label: '发行人', value: row.customerName ?? '-' },
+        { label: '交易市场', value: row.tradeMarket ?? '-' },
+        { label: '风险评级', value: row.riskRating ?? '-' },
+        { label: '起息日', value: row.startDate ?? '-' },
+        { label: '到期日', value: row.endDate ?? '-' },
+        { label: '票面利率', value: row.colRate ?? '-' },
+        { label: '开放类型', value: row.openType ?? '-' },
+        { label: '债券品种', value: row.ouponSpecies ?? '-' },
+      ],
+    },
+    {
+      key: 'redemption',
+      title: '赎回开放计划',
+      fields: [
+        { label: '计划条数', value: assetDetailRedemptions.value.length },
+        { label: '最近开放类型', value: firstRedemption?.openType ?? '-' },
+        { label: '募集开始', value: firstRedemption?.raiseStartDate ?? '-' },
+        { label: '募集结束', value: firstRedemption?.raiseEndDate ?? '-' },
+        { label: '估值日', value: firstRedemption?.vdate ?? '-' },
+        { label: '下次开放日', value: firstRedemption?.tropFundNextOpenDate ?? '-' },
+      ],
+    },
+  ];
+});
+
+async function openAssetDetail(row: AssetView): Promise<void> {
+  assetDetailRow.value = row;
+  assetDetailRedemptions.value = [];
+  assetDetailVisible.value = true;
+  assetDetailLoading.value = true;
+  try {
+    assetDetailRedemptions.value = await listAssetRedemptions(row.secId);
+  } catch {
+    assetDetailRedemptions.value = [];
+  } finally {
+    assetDetailLoading.value = false;
+  }
+}
 const redemptions = ref<RedemptionRow[]>([]);
 const redemptionLoading = ref(false);
 const redemptionError = ref<string | null>(null);
@@ -349,6 +459,13 @@ onMounted(() => {
       </button>
     </header>
 
+    <KpiMetricStrip
+      class="md-kpi"
+      :items="kpiItems"
+      :loading="loading"
+      :selectable="false"
+    />
+
     <QueryFilterBar :loading="loading" :active-count="keyword ? 1 : 0" @search="onSearch" @reset="onReset">
       <label class="md-filter-field">
         <span>关键字</span>
@@ -376,6 +493,7 @@ onMounted(() => {
       :height="460"
       :preference-loader="tablePreference.preferenceLoader"
       :preference-saver="tablePreference.preferenceSaver"
+      @row-click="openAssetDetail"
     >
       <template #cell-actions="{ row }">
         <div class="md-row-actions">
@@ -456,6 +574,38 @@ onMounted(() => {
         </button>
       </div>
     </div>
+
+    <DetailDrawer
+      :model-value="assetDetailVisible"
+      title="标的详情"
+      :entity-id="assetDetailRow?.secId ?? ''"
+      :subtitle="assetDetailRow?.secName ?? ''"
+      :status="assetDetailRow?.riskRating ?? null"
+      :status-label="assetDetailRow?.riskRating ? `评级 ${assetDetailRow.riskRating}` : ''"
+      status-type="primary"
+      :width="600"
+      :loading="assetDetailLoading"
+      :sections="assetDetailSections"
+      @update:model-value="assetDetailVisible = $event"
+    >
+      <section
+        v-if="assetDetailRedemptions.length > 0"
+        class="md-detail-redemptions"
+        data-testid="asset-detail-redemptions"
+      >
+        <h4 class="md-detail-redemptions__title">开放计划明细</h4>
+        <div
+          v-for="item in assetDetailRedemptions"
+          :key="item.seqNo"
+          class="md-detail-redemption-item"
+        >
+          <span class="md-detail-redemption-item__seq">{{ item.seqNo }}</span>
+          <span>{{ item.openType ?? '-' }}</span>
+          <span>{{ item.raiseStartDate ?? '-' }} ~ {{ item.raiseEndDate ?? '-' }}</span>
+          <span>{{ item.tropFundNextOpenDate ?? '-' }}</span>
+        </div>
+      </section>
+    </DetailDrawer>
 
     <div
       v-if="drawerVisible"
@@ -740,5 +890,42 @@ onMounted(() => {
 .md-redemption-form h4 {
   margin: 0 0 8px;
   font-size: 13px;
+}
+
+.md-kpi {
+  margin-bottom: 2px;
+}
+
+.md-detail-redemptions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius);
+  background: var(--fin-surface);
+}
+
+.md-detail-redemptions__title {
+  margin: 0 0 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--fin-border);
+  color: var(--fin-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.md-detail-redemption-item {
+  display: grid;
+  grid-template-columns: 70px 70px 1fr 100px;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fin-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.md-detail-redemption-item__seq {
+  color: var(--fin-primary);
+  font-weight: 600;
 }
 </style>

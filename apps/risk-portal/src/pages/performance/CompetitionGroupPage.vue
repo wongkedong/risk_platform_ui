@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import {
   FinanceTable,
   QueryFilterBar,
@@ -40,6 +40,24 @@ const funds = ref<CompetitionGroupFundView[]>([]);
 const fundLoading = ref(false);
 const ranks = ref<CompetitionRankView[]>([]);
 const rankLoading = ref(false);
+const rankTotal = ref(0);
+
+const currentPortfolioId = computed(() => funds.value[0]?.secId ?? 'DEMO_PTL_001');
+
+function isCurrentPortfolio(row: CompetitionRankView): boolean {
+  const id = String(row.portId ?? '');
+  return Boolean(id) && (id === currentPortfolioId.value || id === 'DEMO_PTL_001');
+}
+
+function percentileOf(row: CompetitionRankView): number {
+  const rank = Number(row.rank ?? 0);
+  const total = Math.max(rankTotal.value, ranks.value.length, 1);
+  if (!Number.isFinite(rank) || rank <= 0) {
+    return 0;
+  }
+  const value = ((total - rank + 1) / total) * 100;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
 
 // ------------------------------------------------------------------ scale config drawer
 const scaleDrawerVisible = ref(false);
@@ -77,6 +95,7 @@ const rankColumns: FinanceTableColumn<CompetitionRankView>[] = [
   { key: 'portId', title: '产品代码', width: 150, fixed: 'left', sortable: true },
   { key: 'portfolioName', title: '组合名称', width: 200 },
   { key: 'rank', title: '综合排名', width: 100, align: 'right' },
+  { key: 'percentile', title: '排名分位', width: 170, sortable: false },
   { key: 'rankScore', title: '综合得分', width: 120, align: 'right' },
   { key: 'staticRank', title: '基准利率排名', width: 130, align: 'right' },
   { key: 'startDate', title: '分析开始日', width: 170 },
@@ -160,8 +179,10 @@ async function loadRanks(): Promise<void> {
       pageSize: 20,
     });
     ranks.value = result.items ?? [];
+    rankTotal.value = Number(result.total ?? ranks.value.length);
   } catch {
     ranks.value = [];
+    rankTotal.value = 0;
   } finally {
     rankLoading.value = false;
   }
@@ -382,7 +403,31 @@ onMounted(() => {
           :height="260"
           :preference-loader="rankPreference.preferenceLoader"
           :preference-saver="rankPreference.preferenceSaver"
-        />
+        >
+          <template #cell-portId="{ row }">
+            <span class="group-rank-port" :class="{ 'group-rank-port--current': isCurrentPortfolio(row) }">
+              {{ row.portId }}
+              <span
+                v-if="isCurrentPortfolio(row)"
+                class="portal-tag portal-tag--success"
+                :data-testid="`rank-current-${row.portId}`"
+              >
+                当前组合
+              </span>
+            </span>
+          </template>
+          <template #cell-percentile="{ row }">
+            <div class="group-percentile" :data-testid="`rank-percentile-${row.portId}`">
+              <div class="group-percentile__track">
+                <div
+                  class="group-percentile__bar"
+                  :style="{ width: `${percentileOf(row)}%` }"
+                />
+              </div>
+              <span class="group-percentile__text fin-tabular-nums">{{ percentileOf(row) }}%</span>
+            </div>
+          </template>
+        </FinanceTable>
       </div>
     </section>
 
@@ -539,5 +584,47 @@ onMounted(() => {
 .group-scale-form__actions {
   display: flex;
   align-items: flex-end;
+}
+
+.group-rank-port {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.group-rank-port--current {
+  color: var(--fin-primary);
+  font-weight: 600;
+}
+
+.group-percentile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.group-percentile__track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--fin-surface-muted);
+  border: 1px solid var(--fin-border);
+  overflow: hidden;
+}
+
+.group-percentile__bar {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--fin-primary);
+  transition: width 0.2s ease;
+}
+
+.group-percentile__text {
+  flex: 0 0 42px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--fin-text-secondary);
 }
 </style>

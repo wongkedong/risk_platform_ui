@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import {
+  DetailDrawer,
   FinanceTable,
   QueryFilterBar,
+  StatusTag,
   useDict,
   useTablePreference,
   type FinanceTableColumn,
+  type StatusTagType,
 } from '@risk-platform/shared-ui';
 import {
   batchConfirmFiveLevelClassifications,
@@ -69,6 +72,14 @@ const batchConfirmItems = ref<
 const batchSaving = ref(false);
 const batchError = ref<string | null>(null);
 
+// ------------------------------------------------------------------ history drawer
+const historyDrawerVisible = ref(false);
+
+function openHistoryDrawer(): void {
+  historyDrawerVisible.value = true;
+  void loadHistory();
+}
+
 // ------------------------------------------------------------------ history
 const historyLoading = ref(false);
 const historyError = ref<string | null>(null);
@@ -90,9 +101,9 @@ const logForm = reactive({
 const selectedSet = computed(() => new Set(selectedIds.value));
 
 const columns: FinanceTableColumn<FiveLevelView>[] = [
-  { key: 'select', title: '选择', width: 70, fixed: 'left', sortable: false },
-  { key: 'secId', title: '资产代码', width: 140, sortable: true },
-  { key: 'secAbbr', title: '资产简称', width: 160 },
+  { key: 'select', title: '选择', width: 70, sortable: false },
+  { key: 'secId', title: '资产代码', width: 140, fixed: 'left', sortable: true },
+  { key: 'secAbbr', title: '资产简称', width: 160, fixed: 'left' },
   { key: 'fundSource', title: '资金来源', width: 130 },
   { key: 'acctType', title: '账户类型', width: 120 },
   { key: 'assetManDept', title: '资产管理部门', width: 150 },
@@ -102,6 +113,53 @@ const columns: FinanceTableColumn<FiveLevelView>[] = [
   { key: 'batchDate', title: '批次', width: 120 },
   { key: 'actions', title: '操作', width: 190, fixed: 'right', sortable: false },
 ];
+
+type ColumnGroupKey = 'core' | 'risk' | 'counterparty' | 'all';
+
+const columnGroupOptions: Array<{ key: ColumnGroupKey; label: string }> = [
+  { key: 'core', label: '核心概览' },
+  { key: 'risk', label: '风险评级' },
+  { key: 'counterparty', label: '交易对手与增信' },
+  { key: 'all', label: '全部列' },
+];
+
+const columnGroupKeys: Record<Exclude<ColumnGroupKey, 'all'>, string[]> = {
+  core: ['select', 'secId', 'secAbbr', 'typeStatus', 'batchDate', 'actions'],
+  risk: ['select', 'secId', 'secAbbr', 'periodReviewRes', 'periodScoreRes', 'typeStatus', 'batchDate', 'actions'],
+  counterparty: ['select', 'secId', 'secAbbr', 'fundSource', 'acctType', 'assetManDept', 'actions'],
+};
+
+const activeColumnGroup = ref<ColumnGroupKey>('all');
+const columnVisibility = computed<Record<string, boolean>>(() => {
+  if (activeColumnGroup.value === 'all') {
+    return {};
+  }
+  const visible = new Set(columnGroupKeys[activeColumnGroup.value]);
+  const state: Record<string, boolean> = {};
+  for (const column of columns) {
+    state[column.key] = visible.has(column.key);
+  }
+  return state;
+});
+
+function selectColumnGroup(group: ColumnGroupKey): void {
+  activeColumnGroup.value = group;
+}
+
+function reviewStatusType(value: unknown): StatusTagType {
+  const normalized = String(value ?? '').trim();
+  if (['已确认', 'CONFIRMED', '1'].includes(normalized)) {
+    return 'success';
+  }
+  if (['待确认', 'PENDING', '0'].includes(normalized)) {
+    return 'warning';
+  }
+  return 'info';
+}
+
+async function onRowClick(row: FiveLevelView): Promise<void> {
+  await openLogDrawer(row.secId);
+}
 
 const historyColumns: FinanceTableColumn<FiveLevelHistoryView>[] = [
   { key: 'batchDate', title: '批次日期', width: 120, fixed: 'left', sortable: true },
@@ -408,6 +466,14 @@ onMounted(() => {
         >
           风险日志
         </button>
+        <button
+          type="button"
+          class="portal-button portal-button--small"
+          data-testid="open-fivelevel-history-drawer"
+          @click="openHistoryDrawer"
+        >
+          历史快照
+        </button>
       </div>
     </header>
 
@@ -507,6 +573,21 @@ onMounted(() => {
       {{ loadError }}
     </div>
 
+    <div class="fl-column-groups" data-testid="fivelevel-column-groups">
+      <span class="fl-column-groups__label">字段分组</span>
+      <button
+        v-for="option in columnGroupOptions"
+        :key="option.key"
+        type="button"
+        class="portal-button portal-button--small"
+        :class="{ 'portal-button--primary': activeColumnGroup === option.key }"
+        :data-testid="`column-group-${option.key}`"
+        @click="selectColumnGroup(option.key)"
+      >
+        {{ option.label }}
+      </button>
+    </div>
+
     <FinanceTable
       :columns="columns"
       :data="rows"
@@ -514,15 +595,25 @@ onMounted(() => {
       table-id="fivelevel-classifications"
       :loading="loading"
       :height="420"
+      :column-visibility="columnVisibility"
       :preference-loader="tablePreference.preferenceLoader"
       :preference-saver="tablePreference.preferenceSaver"
+      @row-click="onRowClick"
     >
       <template #cell-select="{ row }">
         <input
           type="checkbox"
           :checked="selectedSet.has(row.secId)"
           :data-testid="`select-fivelevel-${row.secId}`"
+          @click.stop
           @change="toggleSelect(row)"
+        />
+      </template>
+      <template #cell-typeStatus="{ row }">
+        <StatusTag
+          :value="row.typeStatus"
+          :label="String(row.typeStatus ?? '-')"
+          :type="reviewStatusType(row.typeStatus)"
         />
       </template>
       <template #cell-actions="{ row }">
@@ -571,36 +662,54 @@ onMounted(() => {
       </div>
     </div>
 
-    <section class="fl-history" data-testid="fivelevel-history-section">
-      <div class="fl-history__header">
-        <h3 class="fl-section-title">历史批次快照</h3>
-        <button
-          type="button"
-          class="portal-button portal-button--small"
-          data-testid="load-fivelevel-history"
-          @click="loadHistory"
-        >
-          刷新历史快照
-        </button>
-      </div>
-      <div
-        v-if="historyError"
-        class="portal-alert portal-alert--error"
-        data-testid="fivelevel-history-error"
+    <div v-if="historyDrawerVisible" data-testid="fivelevel-history-drawer">
+      <DetailDrawer
+        :model-value="historyDrawerVisible"
+        title="历史批次快照"
+        entity-id="history-snapshot"
+        :subtitle="`共 ${historyRows.length} 条快照`"
+        :width="860"
+        @update:model-value="historyDrawerVisible = $event"
       >
-        {{ historyError }}
-      </div>
-      <FinanceTable
-        :columns="historyColumns"
-        :data="historyRows"
-        row-key="secId"
-        table-id="fivelevel-history"
-        :loading="historyLoading"
-        :height="260"
-        :preference-loader="historyPreference.preferenceLoader"
-        :preference-saver="historyPreference.preferenceSaver"
-      />
-    </section>
+        <template #header-extra>
+          <button
+            type="button"
+            class="portal-button portal-button--small"
+            data-testid="load-fivelevel-history"
+            @click="loadHistory"
+          >
+            刷新历史快照
+          </button>
+          <button
+            type="button"
+            class="portal-button portal-button--ghost portal-button--small"
+            data-testid="close-fivelevel-history-drawer"
+            @click="historyDrawerVisible = false"
+          >
+            关闭
+          </button>
+        </template>
+        <div
+          v-if="historyError"
+          class="portal-alert portal-alert--error"
+          data-testid="fivelevel-history-drawer-error"
+        >
+          {{ historyError }}
+        </div>
+        <div data-testid="fivelevel-history-drawer-table">
+          <FinanceTable
+            :columns="historyColumns"
+            :data="historyRows"
+            row-key="secId"
+            table-id="fivelevel-history-drawer"
+            :loading="historyLoading"
+            :height="360"
+            :preference-loader="historyPreference.preferenceLoader"
+            :preference-saver="historyPreference.preferenceSaver"
+          />
+        </div>
+      </DetailDrawer>
+    </div>
 
     <!-- single confirm modal -->
     <div
@@ -711,15 +820,16 @@ onMounted(() => {
     </div>
 
     <!-- risk log drawer -->
-    <div
-      v-if="logDrawerVisible"
-      class="portal-drawer-overlay"
-      data-testid="fivelevel-log-drawer-overlay"
-      @click.self="logDrawerVisible = false"
-    >
-      <aside class="portal-drawer portal-drawer--wide" data-testid="fivelevel-log-drawer">
-        <div class="portal-drawer__header">
-          <h3>五级分类风险日志</h3>
+    <div v-if="logDrawerVisible" data-testid="fivelevel-log-drawer">
+      <DetailDrawer
+        :model-value="logDrawerVisible"
+        title="五级分类风险日志"
+        :entity-id="logForm.secId || 'ALL'"
+        subtitle="批注与风险点评"
+        :width="880"
+        @update:model-value="logDrawerVisible = $event"
+      >
+        <template #header-extra>
           <button
             type="button"
             class="portal-button portal-button--ghost portal-button--small"
@@ -728,75 +838,73 @@ onMounted(() => {
           >
             关闭
           </button>
-        </div>
-        <div class="portal-drawer__body">
-          <div class="fl-log-form">
-            <div class="portal-field">
-              <label>资产代码</label>
-              <input
-                v-model="logForm.secId"
-                class="portal-input"
-                data-testid="fivelevel-log-secId"
-              />
-            </div>
-            <div class="portal-field">
-              <label>预警等级</label>
-              <select
-                v-model="logForm.warnLevel"
-                class="portal-input"
-                data-testid="fivelevel-log-warnLevel"
-              >
-                <option v-for="item in warnLevelOptions" :key="item.code" :value="item.code">
-                  {{ item.label }}
-                </option>
-                <option value="HIGH">HIGH</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="LOW">LOW</option>
-              </select>
-            </div>
-            <div class="portal-field">
-              <label>点评内容</label>
-              <input
-                v-model="logForm.commentMsg"
-                class="portal-input"
-                data-testid="fivelevel-log-comment"
-              />
-            </div>
-            <div class="portal-field">
-              <label>舆情信息</label>
-              <input
-                v-model="logForm.opinionMsg"
-                class="portal-input"
-                data-testid="fivelevel-log-opinion"
-              />
-            </div>
-            <button
-              type="button"
-              class="portal-button portal-button--primary"
-              :disabled="logSaving"
-              data-testid="submit-fivelevel-log"
-              @click="submitLog"
-            >
-              {{ logSaving ? '提交中…' : '新增风险日志' }}
-            </button>
-          </div>
-          <div v-if="logError" class="portal-alert portal-alert--error" data-testid="fivelevel-log-error">
-            {{ logError }}
-          </div>
-          <div data-testid="fivelevel-log-table">
-            <FinanceTable
-              :columns="logColumns"
-              :data="logRows"
-              row-key="commentTime"
-              table-id="fivelevel-logs"
-              :loading="logLoading"
-              :height="320"
-              :preference-loader="logPreference.preferenceLoader"
-              :preference-saver="logPreference.preferenceSaver"
+        </template>
+        <div class="fl-log-form">
+          <div class="portal-field">
+            <label>资产代码</label>
+            <input
+              v-model="logForm.secId"
+              class="portal-input"
+              data-testid="fivelevel-log-secId"
             />
           </div>
+          <div class="portal-field">
+            <label>预警等级</label>
+            <select
+              v-model="logForm.warnLevel"
+              class="portal-input"
+              data-testid="fivelevel-log-warnLevel"
+            >
+              <option v-for="item in warnLevelOptions" :key="item.code" :value="item.code">
+                {{ item.label }}
+              </option>
+              <option value="HIGH">HIGH</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="LOW">LOW</option>
+            </select>
+          </div>
+          <div class="portal-field">
+            <label>点评内容</label>
+            <input
+              v-model="logForm.commentMsg"
+              class="portal-input"
+              data-testid="fivelevel-log-comment"
+            />
+          </div>
+          <div class="portal-field">
+            <label>舆情信息</label>
+            <input
+              v-model="logForm.opinionMsg"
+              class="portal-input"
+              data-testid="fivelevel-log-opinion"
+            />
+          </div>
+          <button
+            type="button"
+            class="portal-button portal-button--primary"
+            :disabled="logSaving"
+            data-testid="submit-fivelevel-log"
+            @click="submitLog"
+          >
+            {{ logSaving ? '提交中…' : '新增风险日志' }}
+          </button>
         </div>
-      </aside>
+        <div v-if="logError" class="portal-alert portal-alert--error" data-testid="fivelevel-log-error">
+          {{ logError }}
+        </div>
+        <div data-testid="fivelevel-log-table">
+          <FinanceTable
+            :columns="logColumns"
+            :data="logRows"
+            row-key="commentTime"
+            table-id="fivelevel-logs"
+            :loading="logLoading"
+            :height="320"
+            :preference-loader="logPreference.preferenceLoader"
+            :preference-saver="logPreference.preferenceSaver"
+          />
+        </div>
+      </DetailDrawer>
     </div>
   </section>
 </template>
@@ -861,6 +969,24 @@ onMounted(() => {
 .fl-pager__actions {
   display: flex;
   gap: 6px;
+}
+
+.fl-column-groups {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--fin-border);
+  border-radius: var(--fin-radius);
+  background: var(--fin-surface-muted);
+}
+
+.fl-column-groups__label {
+  margin-right: 4px;
+  color: var(--fin-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .fl-history {
