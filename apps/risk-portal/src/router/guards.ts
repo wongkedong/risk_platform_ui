@@ -72,7 +72,11 @@ export function isKnownPortalPath(path: string): boolean {
     normalized.startsWith('/fivelevel/') ||
     normalized === '/fivelevel' ||
     normalized.startsWith('/threelist/') ||
-    normalized === '/threelist'
+    normalized === '/threelist' ||
+    normalized.startsWith('/performance/') ||
+    normalized === '/performance' ||
+    normalized.startsWith('/stresstest/') ||
+    normalized === '/stresstest'
   );
 }
 
@@ -266,6 +270,104 @@ export async function loadThreeListRoutes(): Promise<RouteRecordRaw[]> {
   ];
 }
 
+export async function loadPerformanceRoutes(): Promise<RouteRecordRaw[]> {
+  const [winRate, attribution, competitionGroup, report] = await Promise.all([
+    import('../pages/performance/WinRateAnalysisPage.vue'),
+    import('../pages/performance/AttributionPage.vue'),
+    import('../pages/performance/CompetitionGroupPage.vue'),
+    import('../pages/performance/PortfolioReportPage.vue'),
+  ]);
+  return [
+    {
+      path: '/performance/winrate',
+      name: 'performance-winrate',
+      component: winRate.default,
+      meta: {
+        title: '组合绩效与胜率分析',
+        domain: 'performance',
+        moduleId: 'performance',
+        permission: 'performance:winrate:view',
+      },
+    },
+    {
+      path: '/performance/attribution',
+      name: 'performance-attribution',
+      component: attribution.default,
+      meta: {
+        title: '收益分解与归因',
+        domain: 'performance',
+        moduleId: 'performance',
+        permission: 'performance:attribution:view',
+      },
+    },
+    {
+      path: '/performance/competition-groups',
+      name: 'performance-competition-groups',
+      component: competitionGroup.default,
+      meta: {
+        title: '同业竞争组对比',
+        domain: 'performance',
+        moduleId: 'performance',
+        permission: 'performance:group:view',
+      },
+    },
+    {
+      path: '/performance/reports',
+      name: 'performance-reports',
+      component: report.default,
+      meta: {
+        title: '组合报告工作台',
+        domain: 'performance',
+        moduleId: 'performance',
+        permission: 'performance:report:view',
+      },
+    },
+  ];
+}
+
+export async function loadStressTestRoutes(): Promise<RouteRecordRaw[]> {
+  const [config, tasks, results] = await Promise.all([
+    import('../pages/stresstest/StressConfigPage.vue'),
+    import('../pages/stresstest/StressTaskPage.vue'),
+    import('../pages/stresstest/StressResultPage.vue'),
+  ]);
+  return [
+    {
+      path: '/stresstest/config',
+      name: 'stresstest-config',
+      component: config.default,
+      meta: {
+        title: '压测情景与模板配置',
+        domain: 'stresstest',
+        moduleId: 'stresstest',
+        permission: 'stresstest:config:view',
+      },
+    },
+    {
+      path: '/stresstest/tasks',
+      name: 'stresstest-tasks',
+      component: tasks.default,
+      meta: {
+        title: '压测任务与进度',
+        domain: 'stresstest',
+        moduleId: 'stresstest',
+        permission: 'stresstest:task:view',
+      },
+    },
+    {
+      path: '/stresstest/results',
+      name: 'stresstest-results',
+      component: results.default,
+      meta: {
+        title: '压测结果与解释',
+        domain: 'stresstest',
+        moduleId: 'stresstest',
+        permission: 'stresstest:result:view',
+      },
+    },
+  ];
+}
+
 export async function installDynamicRoutes(router: Router): Promise<void> {
   clearDynamicRoutes(router);
   portalMenuGroups.value = [];
@@ -276,6 +378,8 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
   const monitoringRoutes = await loadMonitoringRoutes();
   const fiveLevelRoutes = await loadFiveLevelRoutes();
   const threeListRoutes = await loadThreeListRoutes();
+  const performanceRoutes = await loadPerformanceRoutes();
+  const stressTestRoutes = await loadStressTestRoutes();
   const extensionRoutes = getExtensionRoutes();
   const overrides = getMenuOverrides();
   const removers: Array<() => void> = [];
@@ -285,6 +389,8 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
   const monitoringMenu: PortalMenuLeaf[] = [];
   const fiveLevelMenu: PortalMenuLeaf[] = [];
   const threeListMenu: PortalMenuLeaf[] = [];
+  const performanceMenu: PortalMenuLeaf[] = [];
+  const stressTestMenu: PortalMenuLeaf[] = [];
   const extensionMenu: PortalMenuLeaf[] = [];
 
   for (const route of [
@@ -293,6 +399,8 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
     ...monitoringRoutes,
     ...fiveLevelRoutes,
     ...threeListRoutes,
+    ...performanceRoutes,
+    ...stressTestRoutes,
   ]) {
     knownPortalPaths.add(normalizePath(route.path));
     if (!canAccessRouteMeta((route.meta ?? {}) as RouteMeta)) {
@@ -321,6 +429,10 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
         fiveLevelMenu.push(leaf);
       } else if (domain === 'threelist') {
         threeListMenu.push(leaf);
+      } else if (domain === 'performance') {
+        performanceMenu.push(leaf);
+      } else if (domain === 'stresstest') {
+        stressTestMenu.push(leaf);
       } else {
         datamidMenu.push(leaf);
       }
@@ -367,6 +479,12 @@ export async function installDynamicRoutes(router: Router): Promise<void> {
   }
   if (threeListMenu.length > 0) {
     groups.push({ key: 'threelist', title: '三单管理', icon: '📋', children: threeListMenu });
+  }
+  if (performanceMenu.length > 0) {
+    groups.push({ key: 'performance', title: '绩效分析', icon: '📊', children: performanceMenu });
+  }
+  if (stressTestMenu.length > 0) {
+    groups.push({ key: 'stresstest', title: '压力测试', icon: '🧪', children: stressTestMenu });
   }
   if (extensionMenu.length > 0) {
     groups.push({ key: 'extensions', title: '扩展应用', icon: '🧩', children: extensionMenu });

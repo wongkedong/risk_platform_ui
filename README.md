@@ -10,14 +10,14 @@
 risk-platform-ui/
 ├─ packages/
 │  ├─ shared-ui/                 # @risk-platform/shared-ui：主题令牌、httpClient、SSE、权限、虚拟表格、图表、表格偏好/筛选条/导入导出条
-│  └─ datamid-admin/             # @risk-platform/datamid-admin：5 个中台运维页 + createDatamidAdminRoutes()
+│  └─ datamid-admin/             # @risk-platform/datamid-admin：6 个中台运维页（含 Phase 4A 声明式语义视图入口）+ createDatamidAdminRoutes()
 ├─ apps/
 │  └─ risk-portal/               # @risk-platform/risk-portal：统一登录、多标签工作台、下载中心抽屉、扩展槽
-│     ├─ src/api/                # /api/v1/auth、/platform、/md、/integration、/monitoring、/fivelevel、/threelist 接口封装
+│     ├─ src/api/                # /api/v1/auth、/platform、/md、/integration、/monitoring、/fivelevel、/threelist、/performance、/stresstest 接口封装
 │     ├─ src/stores/             # authStore（Token/用户/权限码/capabilities）
-│     ├─ src/router/             # 动态路由挂载、权限与能力守卫、403/404 兜底、主数据 5 条路由
+│     ├─ src/router/             # 动态路由挂载、权限与能力守卫、403/404 兜底、主数据/监控/绩效/压测路由
 │     ├─ src/layouts/            # PortalLayout（侧边栏、多标签、平台日、主题、修改密码）
-│     ├─ src/pages/              # LoginPage、HomePage、ForbiddenPage、masterdata/ 5 个主数据页、monitoring/ 3 个监控页、fivelevel/ 1 个五级分类页、threelist/ 1 个三单页
+│     ├─ src/pages/              # LoginPage、HomePage、ForbiddenPage、masterdata/ 5 个主数据页、monitoring/ 3 个监控页、fivelevel/ 1 个五级分类页、threelist/ 1 个三单页、performance/ 4 个绩效页、stresstest/ 3 个压测页
 │     ├─ src/components/         # DownloadCenterDrawer（下载中心 + SSE 进度通知）
 │     ├─ src/extensions/         # registry.ts（registerExtension 协议）、smokeExt.ts（冒烟扩展）
 │     └─ tests/                  # Vitest 组件/守卫/扩展/主数据页面单测
@@ -71,7 +71,7 @@ pnpm --filter @risk-platform/risk-portal preview
 | :--- | :--- | :--- | :--- |
 | `VITE_CUST_EXT` | 前端构建期 | 未设置 | 客户扩展装配标识；设为 `smoke` 时打包期挂载 `src/extensions/smokeExt.ts`；未设置时不引入任何扩展代码 |
 | `VITE_API_TARGET` | 前端开发期 | `http://127.0.0.1:8080` | Vite Dev Server `/api` 代理目标，仅本地开发使用 |
-| Nginx `upstream risk_app_backend` | 部署期 | `127.0.0.1:8080` | `deploy/nginx/risk-platform.conf` 中的后端地址，容器/多机部署时按环境调整 |
+| Nginx `upstream risk_app_backend` | 部署期 | `risk-app:8080` | `deploy/nginx/risk-platform.conf` 中的后端地址，对应后端 `docker-compose.yml` 的 `risk-app` 服务；非容器环境下可改为实际后端地址 |
 | Nginx `root` | 部署期 | `/usr/share/nginx/html` | SPA 静态产物目录，Dockerfile 已将 `apps/risk-portal/dist` 复制到此目录 |
 | Token 刷新路径 | 前端运行期 | `/api/v1/auth/refresh` | 由 `shared-ui` 的 `httpClient` 统一处理 Access Token 过期无感刷新 |
 
@@ -171,7 +171,40 @@ $env:VITE_CUST_EXT='smoke'; pnpm --filter @risk-platform/risk-portal build
 
 - 后端 `/api/v1/platform/capabilities` 仅返回已启用模块；当 `capabilities` 仅含 `monitoring`（关闭 `fivelevel` / `threelist`）时，侧边栏自动隐藏「五级分类」「三单管理」菜单，直接访问 `/fivelevel/workbench` 或 `/threelist/overview` 会被路由守卫拦截并跳转 `/403`。
 - 权限码缺失时对应菜单与路由同样不挂载；表格偏好通过 `useTablePreference` 持久化至 `sys_table_sort`。
-- 未开发 `visualconfig` SQL 调试界面及 Phase 3C 绩效归因 / Phase 3D 压力测试页面。
+- 未开发 `visualconfig` SQL 调试界面；Phase 3C 绩效归因等 4 个核心页面见 5.4.1，Phase 3D 压力测试 3 个核心页面见 5.4.2。
+
+### 5.4.1 Phase 3C 核心绩效页面（4 个页面）
+
+`apps/risk-portal/src/api/performanceApi.ts` 统一封装 `/api/v1/performance/**` 接口（规模分档、同业竞争组、胜率分析、收益分解与归因、组合报告），并导出 `sanitizeReportHtml` / `toSafePreviewText` 白名单净化工具。`apps/risk-portal/src/pages/performance/` 落地 4 个核心页面，全部复用 `shared-ui` 的 `<FinanceTable>`、`<FinanceChart>`（按需）、`<QueryFilterBar>`、`<ImportExportBar>` 与 `useTablePreference`；路由由 `router/guards.ts` 按 `capabilities.performance` 与权限码动态挂载到菜单分组「绩效分析」：
+
+| 路由 | 组件 | 能力开关（capability） | 权限码 | 说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| `/performance/winrate` | `performance/WinRateAnalysisPage.vue` | `performance` | `performance:winrate:view` | 组合/日期筛选、核心 KPI 摘要、净值/收益/回撤 `<FinanceChart>` 折线图、胜率指标 `<FinanceTable>` 分页 |
+| `/performance/attribution` | `performance/AttributionPage.vue` | `performance` | `performance:attribution:view` | Brinson / Campisi / 资产贡献 Tab 切换与柱状拆解图、MySQL `tm_campisi_mapping` 映射配置抽屉、异步重算触发 |
+| `/performance/competition-groups` | `performance/CompetitionGroupPage.vue` | `performance` | `performance:group:view` | 同业组列表、成员对比与排名表，内置「规模分档配置」抽屉对接 `user_scale_config` |
+| `/performance/reports` | `performance/PortfolioReportPage.vue` | `performance` | `performance:report:view` | 面板/模板/历史报告快照列表、白名单净化纯文本安全预览（严禁裸 `v-html`）、评论抽屉与异步导出 |
+
+能力裁剪与安全约定：
+
+- 当 `capabilities` 不含 `performance` 时，侧边栏自动隐藏「绩效分析」菜单，4 条绩效路由不挂载，直访 `/performance/winrate`、`/performance/attribution`、`/performance/competition-groups`、`/performance/reports` 均被守卫重定向至 `/403`。
+- 报告内容预览先经前端白名单净化并转换为纯文本后以普通文本插值渲染，不使用 `v-html`；后端同时执行服务端 `HtmlSanitizer` 白名单过滤。
+- 报告异步导出经 `/api/v1/performance/reports/exports` 提交，结果在下载中心查看。
+
+### 5.4.2 Phase 3D 核心压测页面（3 个页面，全站累计 22 页）
+
+`apps/risk-portal/src/api/stresstestApi.ts` 统一封装 `/api/v1/stresstest/**` 接口（情景/模板/流动性系数配置、任务提交/取消/查询、结果组合与资产穿透、`CALC_PROC` 解释、流动性读模型、异步导出与 `riskfactorcalc` 敏感度试算）。`apps/risk-portal/src/pages/stresstest/` 落地 3 个核心页面，全部复用 `shared-ui` 的 `<FinanceTable>`、`<FinanceChart>`（按需）、`<QueryFilterBar>`、`<ImportExportBar>`、`useTablePreference` 与 `useTaskProgress`；路由由 `router/guards.ts` 按 `capabilities.stresstest` 与权限码动态挂载到菜单分组「压力测试」：
+
+| 路由 | 组件 | 能力开关（capability） | 权限码 | 说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| `/stresstest/config` | `stresstest/StressConfigPage.vue` | `stresstest` | `stresstest:config:view` | 压测情景、模板与流动性折算系数 Tab 页，支持冲击参数表单编辑、新建/编辑/删除 |
+| `/stresstest/tasks` | `stresstest/StressTaskPage.vue` | `stresstest` | `stresstest:task:view` | 任务发起抽屉（可选组合/模板/情景/引擎）、任务历史列表、接入 `useTaskProgress` 展示 SSE 实时进度条与取消按钮，完成后跳转结果页 |
+| `/stresstest/results` | `stresstest/StressResultPage.vue` | `stresstest` | `stresstest:result:view` | 组合级汇总表与柱状对比图、资产级穿透下钻、点击指标值弹出 `CALC_PROC` 可解释性抽屉、内置 `riskfactorcalc` 敏感度即时试算 Tab 与异步导出 |
+
+能力裁剪与说明：
+
+- 全站核心页面累计 **22 页**：中台运维 5 + 主数据 5 + 风险监控 3 + 五级分类 1 + 三单管理 1 + 绩效 4 + 压力测试 3。
+- 当 `capabilities` 不含 `stresstest` 时，侧边栏自动隐藏「压力测试」菜单，3 条压测路由不挂载，直访 `/stresstest/config`、`/stresstest/tasks`、`/stresstest/results` 均被守卫重定向至 `/403`。
+- 敏感度试算调用 `/api/v1/stresstest/factor-calc/simulate`，实时展示 `BigDecimal` 格式化净值变动与计算公式；压测结果异步导出经 `/api/v1/stresstest/results/{testId}/exports` 提交，结果在下载中心查看。
 
 ### 5.5 Nginx 部署说明
 
@@ -192,7 +225,35 @@ docker build -f deploy/docker/Dockerfile -t risk-platform-ui:latest .
 docker build --build-arg VITE_CUST_EXT=smoke -f deploy/docker/Dockerfile -t risk-platform-ui:smoke .
 ```
 
-> 容器化部署时，Nginx 中的 `upstream risk_app_backend` 需指向实际后端服务地址（容器内 `127.0.0.1` 指向当前 Nginx 容器自身）。
+> 容器化部署时，Nginx 中的 `upstream risk_app_backend` 已指向 Docker Compose 服务名 `risk-app:8080`（容器内 `127.0.0.1` 指向当前 Nginx 容器自身，不能用于跨容器反代）。
+
+### 5.6 与后端 `docker-compose.yml` 联动部署及常见排查
+
+后端编排位于 `risk-platform-backend/deploy/docker/docker-compose.yml`，直接复用本仓库 `deploy/docker/Dockerfile` 与 `deploy/nginx/risk-platform.conf`，构建上下文为本仓库根目录。后端启动命令：
+
+```bash
+cd F:\company\risk-platform-backend\deploy\docker
+cp -n .env.example .env
+docker compose up -d --build
+```
+
+4 容器访问地址：
+
+| 服务 | 访问/映射 | 说明 |
+| :--- | :--- | :--- |
+| `risk-portal`（Nginx） | `http://localhost:8080` | 唯一推荐入口；静态托管 SPA，并将 `/api/v1/**` 反代至 `risk-app:8080` |
+| `risk-app`（Spring Boot） | `http://localhost:18080` | 直连调试/健康检查 `http://localhost:18080/actuator/health` |
+| `mysql` | `localhost:13306` → 容器 `3306` | 业务库 `cebrisk`（首次启动执行 88 张精简表 + 合成种子） |
+| `clickhouse` | `localhost:18123` → `8123`，`localhost:19000` → `9000` | 副库 `chdb`（首次启动执行 46 张精简表 + 合成种子） |
+
+常见排查项：
+
+| 现象 | 排查步骤 |
+| :--- | :--- |
+| 登录后中文菜单为空或缺少页面 | ① 确认用 `padmin / Admin@12345` 登录并查看 `GET /api/v1/platform/profile` 的 `permissions`/`menus` 是否包含对应权限与模块；② 检查 MySQL 是否已初始化 `tm_module`、`tm_role_module_permit`（种子脚本 `deploy/docker/initdb/mysql/02_demo_seed_mysql.sql`、`04_phase3c_demo_seed_mysql.sql`、`05_phase3d_demo_seed_mysql.sql`）；③ 确认 `GET /api/v1/platform/capabilities` 返回所需 `masterdata`/`monitoring`/`fivelevel`/`threelist`/`performance`/`stresstest` 模块且未在 `.env` 中关闭对应 `FEATURES_*_ENABLED`（含 `FEATURES_STRESSTEST_ENABLED`）；④ 旧 Token/缓存导致时清理 `localStorage` 后重新登录。 |
+| SSE 进度不实时、整包返回或长时间挂起 | ① 确认浏览器请求的是门户地址 `/api/v1/acl/tasks/<taskId>/events/stream`（经 Nginx），而非绕过代理；② 核对 `deploy/nginx/risk-platform.conf` 的 `location ^~ /api/v1/acl/tasks/` 保留 `proxy_buffering off;`、`proxy_cache off;`、`chunked_transfer_encoding off;` 与 `add_header X-Accel-Buffering no always;`；③ 确认上游代理/网关未开启缓冲；④ 用 `curl -N -H "Authorization: Bearer <token>" http://localhost:8080/api/v1/acl/tasks/<taskId>/events/stream` 验证直连流式输出，必要时 `docker compose restart risk-portal`。 |
+| 接口 404/502 或代理地址错误 | `httpClient` 使用同源 `/api/v1/**`：容器内由 Nginx 的 `upstream risk_app_backend`（`risk-app:8080`）转发；宿主机直连后端用 `http://localhost:18080`，不要使用 `127.0.0.1:8080` 访问后端（该地址是门户 Nginx）；本地 Vite 开发通过 `VITE_API_TARGET` 指向后端（默认 `http://127.0.0.1:8080`）；修改 Nginx 配置后需重新构建/重启 `risk-portal` 容器，并检查 `docker compose ps` 中 `risk-app` 是否 `healthy`。 |
+| 登录页验证码/接口 401 | 确认通过门户访问且时间正常；`/api/v1/platform/profile`、`/api/v1/platform/capabilities` 等受保护接口需先登录携带 Bearer Token；可运行后端 `deploy/docker/smoke-test.ps1` 复核完整登录链路。 |
 
 ## 6. 验收测试命令
 
@@ -219,4 +280,19 @@ nginx -t -c deploy/nginx/risk-platform.conf
 
 ```bash
 node -e "const fs=require('fs'),z=require('zlib'),p='apps/risk-portal/dist/assets';for(const f of fs.readdirSync(p)){if(f.endsWith('.js'))console.log(f,z.gzipSync(fs.readFileSync(p+'/'+f)).length)}"
+```
+
+## 7. Phase 4A 增量说明与 Phase 4B 规划
+
+- **`datamid-admin` 声明式语义视图入口**：新增最简 `packages/datamid-admin/src/pages/SemanticViewAdminPage.vue`（已由 `createDatamidAdminRoutes()` 挂载），提供语义视图列表、预览试跑（`POST /api/v1/datamid/semantic/views/{viewCode}/query`）与一键导出（`POST /api/v1/datamid/semantic/views/{viewCode}/export`），供研发与实施人员直接配置和验证语义视图；对应后端 Phase 4A Task 2 的声明式语义引擎与内置视图 `v_portfolio_kpi_overview`、`v_monitoring_alert_feed`。
+- **中台运维入口**：`datamid-admin` 现包含 6 个页面（数据源管理、模型调试与试跑、ETL 插件与跑批、ACL 任务监控、缓存治理、声明式语义视图配置），路由与权限/能力守卫保持既有约定。
+- **后续 Phase 4B**：本阶段仅挂载最简功能入口，未做全站视觉精修；下一阶段 **Phase 4B** 将开展全站金融风 Design System 视觉精修、壳层重塑与详情抽屉交互升级。
+- **前端验收命令**（保持不变）：
+
+```bash
+cd F:\company\risk-platform-ui
+pnpm -r typecheck
+pnpm -r lint
+pnpm -r test
+pnpm --filter @risk-platform/risk-portal build
 ```

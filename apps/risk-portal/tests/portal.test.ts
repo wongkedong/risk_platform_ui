@@ -201,6 +201,7 @@ describe('risk-portal guards and dynamic routes (T2-5-01 / T2-5-02)', () => {
     expect(paths).toContain('/datamid/etl');
     expect(paths).toContain('/datamid/tasks');
     expect(paths).toContain('/datamid/cache');
+    expect(paths).toContain('/datamid/semantic');
 
     const group = portalMenuGroups.value.find((item) => item.key === 'datamid');
     expect(group?.title).toBe('中台配置');
@@ -210,6 +211,7 @@ describe('risk-portal guards and dynamic routes (T2-5-01 / T2-5-02)', () => {
       '/datamid/etl',
       '/datamid/tasks',
       '/datamid/cache',
+      '/datamid/semantic',
     ]);
 
     await router.push('/datamid/datasources');

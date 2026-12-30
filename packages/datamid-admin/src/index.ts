@@ -4,6 +4,7 @@ import ModelPlaygroundPage from './pages/ModelPlaygroundPage.vue';
 import EtlPluginPage from './pages/EtlPluginPage.vue';
 import AclTaskMonitorPage from './pages/AclTaskMonitorPage.vue';
 import CacheAuditPage from './pages/CacheAuditPage.vue';
+import SemanticViewAdminPage from './pages/SemanticViewAdminPage.vue';
 
 export const DATAMID_ADMIN_PACKAGE = '@risk-platform/datamid-admin';
 
@@ -38,6 +39,11 @@ export const DATAMID_ADMIN_PAGES: readonly DatamidAdminPageMeta[] = [
     path: '/datamid/cache',
     title: '缓存治理与失效审计',
     permission: 'datamid:cache:view',
+  },
+  {
+    path: '/datamid/semantic',
+    title: '语义视图配置与试跑',
+    permission: 'datamid:semantic:write',
   },
 ] as const;
 
@@ -100,8 +106,18 @@ export function createDatamidAdminRoutes(): RouteRecordRaw[] {
         permission: 'datamid:cache:view',
       },
     },
+    {
+      path: '/datamid/semantic',
+      name: 'datamid-semantic',
+      component: SemanticViewAdminPage,
+      meta: {
+        title: '语义视图配置与试跑',
+        domain: 'datamid',
+        permission: 'datamid:semantic:write',
+      },
+    },
   ];
 }
 
-export { DatasourceListPage, ModelPlaygroundPage, EtlPluginPage, AclTaskMonitorPage, CacheAuditPage };
+export { DatasourceListPage, ModelPlaygroundPage, EtlPluginPage, AclTaskMonitorPage, CacheAuditPage, SemanticViewAdminPage };
 export * from './api/datamidApi';

@@ -83,5 +83,7 @@ export {
   loadMonitoringRoutes,
   loadFiveLevelRoutes,
   loadThreeListRoutes,
+  loadPerformanceRoutes,
+  loadStressTestRoutes,
 } from './guards';
 export type { PortalMenuGroup, PortalMenuLeaf } from './guards';

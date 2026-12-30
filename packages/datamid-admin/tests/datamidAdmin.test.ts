@@ -10,6 +10,7 @@ import {
   DatasourceListPage,
   EtlPluginPage,
   ModelPlaygroundPage,
+  SemanticViewAdminPage,
   createDatamidAdminRoutes,
   datamidAdminMeta,
 } from '../src/index';
@@ -137,13 +138,14 @@ afterEach(() => {
 describe('datamid-admin routes and architecture gates (T2-4-04)', () => {
   it('exports five decoupled routes with domain meta and permission codes', () => {
     const routes = createDatamidAdminRoutes();
-    expect(routes).toHaveLength(5);
+    expect(routes).toHaveLength(6);
     expect(routes.map((route) => route.path)).toEqual([
       '/datamid/datasources',
       '/datamid/models',
       '/datamid/etl',
       '/datamid/tasks',
       '/datamid/cache',
+      '/datamid/semantic',
     ]);
     const permissions: Record<string, string> = {
       '/datamid/datasources': 'datamid:datasource:view',
@@ -151,6 +153,7 @@ describe('datamid-admin routes and architecture gates (T2-4-04)', () => {
       '/datamid/etl': 'datamid:etl:view',
       '/datamid/tasks': 'datamid:task:view',
       '/datamid/cache': 'datamid:cache:view',
+      '/datamid/semantic': 'datamid:semantic:write',
     };
     for (const route of routes) {
       expect(route.meta?.domain).toBe('datamid');
@@ -158,8 +161,9 @@ describe('datamid-admin routes and architecture gates (T2-4-04)', () => {
       expect(typeof route.meta?.title).toBe('string');
       expect(route.component).toBeTruthy();
     }
-    expect(datamidAdminMeta.pages).toHaveLength(5);
+    expect(datamidAdminMeta.pages).toHaveLength(6);
     expect(createDatamidAdminRoutes()).not.toBe(routes);
+    expect(SemanticViewAdminPage).toBeTruthy();
   });
 
   it('keeps runtime dependencies minimal and free of apps/legacy coupling', () => {
@@ -192,6 +196,7 @@ describe('datamid-admin routes and architecture gates (T2-4-04)', () => {
       'EtlPluginPage.vue',
       'AclTaskMonitorPage.vue',
       'CacheAuditPage.vue',
+      'SemanticViewAdminPage.vue',
     ]) {
       const content = readFileSync(join(packageRoot, 'src', 'pages', page), 'utf-8');
       expect(content, page).toContain('<FinanceTable');

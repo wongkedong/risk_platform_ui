@@ -402,3 +402,104 @@ export function cancelAclTask(taskId: string, reason?: string): Promise<AsyncRec
     { reason },
   );
 }
+
+// ------------------------------------------------------------------ semantic views
+
+export interface SemanticFieldMeta {
+  fieldCode: string;
+  physicalColumn: string;
+  displayName?: string | null;
+  fieldType: string;
+  aggregateExpr?: string | null;
+  dictCode?: string | null;
+  filterable?: boolean | null;
+  scale?: number | null;
+  columnWidth?: number | null;
+  sortNo?: number | null;
+}
+
+export interface SemanticViewDefinition {
+  id?: number | null;
+  viewCode: string;
+  viewName?: string | null;
+  description?: string | null;
+  datasource: string;
+  tableName: string;
+  defaultSort?: string | null;
+  requiredPermission?: string | null;
+  exportEnabled?: boolean | null;
+  status?: string | null;
+  versionNo?: number | null;
+  baseFilter?: string | null;
+  fields?: SemanticFieldMeta[];
+}
+
+export interface SemanticColumnMeta {
+  name: string;
+  field?: string | null;
+  label?: string | null;
+  type?: string | null;
+  dictCode?: string | null;
+  scale?: number | null;
+  width?: number | null;
+  filterable?: boolean | null;
+}
+
+export interface SemanticFilterCondition {
+  field: string;
+  operator?: string;
+  value: unknown;
+}
+
+export interface SemanticSortCondition {
+  field: string;
+  direction?: 'ASC' | 'DESC' | string;
+}
+
+export interface SemanticQueryRequest {
+  filters?: SemanticFilterCondition[];
+  sorts?: SemanticSortCondition[];
+  pageNo?: number;
+  pageSize?: number;
+  fileType?: string;
+  exportName?: string;
+}
+
+export interface SemanticQueryResult {
+  items: Record<string, unknown>[];
+  total: number;
+  pageNo: number;
+  pageSize: number;
+  hasMore: boolean;
+  columns: SemanticColumnMeta[];
+}
+
+export function listSemanticViews(): Promise<SemanticViewDefinition[]> {
+  return httpClient.get<SemanticViewDefinition[]>('/api/v1/datamid/semantic/views');
+}
+
+export function getSemanticView(viewCode: string): Promise<SemanticViewDefinition> {
+  return httpClient.get<SemanticViewDefinition>(
+    `/api/v1/datamid/semantic/views/${encodeURIComponent(viewCode)}`,
+  );
+}
+
+export function querySemanticView(
+  viewCode: string,
+  body: SemanticQueryRequest,
+): Promise<SemanticQueryResult> {
+  return httpClient.post<SemanticQueryResult>(
+    `/api/v1/datamid/semantic/views/${encodeURIComponent(viewCode)}/query`,
+    body,
+  );
+}
+
+export function exportSemanticView(
+  viewCode: string,
+  body: SemanticQueryRequest,
+): Promise<AsyncReceipt> {
+  return httpClient.post<AsyncReceipt>(
+    `/api/v1/datamid/semantic/views/${encodeURIComponent(viewCode)}/export`,
+    body,
+  );
+}
